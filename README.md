@@ -9,7 +9,7 @@
 <!-- CATALOG:START -->
 | 名称 | 说明 | 入口文档 |
 | :--- | :--- | :--- |
-| _（尚未收录，等待第一卷咒语写入）_ | 使用 `skill-packager` 即可自动新增并登记 | — |
+| `skill-packager` | 将本地 Skill 或项目工作流打包发布到 GitHub 跨 Agent 复用仓库（支持合入个人默认合集仓自动识别更新/新建，也支持另建独立新仓库），执行脱敏体检并生成含 Clone 后生效指南的 README。当用户要求打包、发布、... | [README](./skill-packager/README.md) · [SKILL](./skill-packager/SKILL.md) |
 <!-- CATALOG:END -->
 
 > 点进任意目录即可查看该 Skill / 工作流的独立 `README.md`、前置依赖与使用示例。

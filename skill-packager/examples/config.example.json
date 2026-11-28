@@ -1,0 +1,21 @@
+{
+  "profile": {
+    "owner": "<your-github-username>",
+    "default_parent_dir": "~/Documents/agent-repos",
+    "git_user_name": "<your-github-username>",
+    "git_user_email": "<your-github-email@example.com>",
+    "push_policy": "confirm_diff",
+    "deny_regexes": [
+      "internal\\.example\\.com"
+    ]
+  },
+  "default_repo": {
+    "owner": "<your-github-username>",
+    "repo": "agent-grimoire",
+    "repo_url": "https://github.com/<your-github-username>/agent-grimoire.git",
+    "local_path": "~/Documents/agent-repos/agent-grimoire",
+    "layout": "flat",
+    "visibility": "public",
+    "push_policy": "confirm_diff"
+  }
+}
