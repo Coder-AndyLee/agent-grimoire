@@ -10,6 +10,7 @@
 | 名称 | 说明 | 入口文档 |
 | :--- | :--- | :--- |
 | `skill-packager` | 将本地 Skill 或项目工作流打包发布到 GitHub 跨 Agent 复用仓库（支持合入个人默认合集仓自动识别更新/新建，也支持另建独立新仓库），执行脱敏体检并生成含 Clone 后生效指南的 README。当用户要求打包、发布、... | [README](./skill-packager/README.md) · [SKILL](./skill-packager/SKILL.md) |
+| `vlog-auto-edit` | 本地旅行 Vlog 自动剪辑流水线。当用户提供出行照片/视频文件夹（如手机 + 运动相机混拍）要求自动剪辑成 Vlog、切换横屏/竖屏画幅、自动生成去 AI 味旁白配音字幕、或基于粗剪审片页微调后出 4K 成片时触发。 | [README](./vlog-auto-edit/README.md) · [SKILL](./vlog-auto-edit/SKILL.md) |
 <!-- CATALOG:END -->
 
 > 点进任意目录即可查看该 Skill / 工作流的独立 `README.md`、前置依赖与使用示例。

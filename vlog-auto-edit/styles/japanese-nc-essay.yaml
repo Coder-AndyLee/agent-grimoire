@@ -1,0 +1,136 @@
+# 首个内置风格卡：日系 NC 胶片散文风（适配 小米17PM + DJI Pocket 4P）
+# 所有像素与字号参数均以 1080p（短边或高度=1080）为基准，渲染时按目标高度 H/1080 等比缩放。
+name: japanese-nc-essay
+display_name: 日系 NC 克制散文风
+description: 亮部柔和、暗部保留层次、克制留白、重环境音与自然旁白的旅行散文风格。
+
+canvas:
+  default_mode: landscape_compat   # landscape_compat | pure_landscape | pure_portrait
+  fps: 25
+  landscape_resolution: [3840, 2160]
+  preview_landscape_resolution: [1280, 720]
+  # 4K 横片裁 9:16 有效宽仅 1215px，故竖屏默认输出 1080x1920 以守住 <=1.5x 放大红线
+  portrait_resolution: [1080, 1920]
+  preview_portrait_resolution: [540, 960]
+  vision_proxy_height: 480         # 给多模态 Agent 看片的超轻代理高度
+  review_proxy_height: 720         # 给人工审核与快速粗剪的代理高度
+
+color:
+  target_space: rec709
+  # 已通过 MoltenVK 实测打通 M5 Pro GPU libplacebo；D-Log M 单独走 dlog_to_709_lut
+  hdr_tonemap: libplacebo_hable
+  dlog_to_709_lut: ""              # Pocket D-Log M 官方 Rec.709 .cube 路径（为空则跳过）
+  style_lut: ""                    # 日系 NC 风格 .cube 路径（放入 luts/ 后配置）
+  skip_style_lut_if_camera_baked: true  # trip.yaml 标记为 baked_nc 时跳过风格 LUT
+  photo_black_lift: 0.04
+
+funnel:
+  # 三级看片漏斗阈值：视觉初筛 + 音频救援 + 行程兜底
+  min_clip_sec: 1.8
+  max_clip_sec: 10.0
+  target_keep_ratio: 0.35
+  max_candidates_per_batch: 18
+  max_batch_total_sec: 90.0
+  min_sharpness_laplacian: 35.0
+  max_shake_score: 18.0
+  night_sharpness_factor: 0.55     # 夜景素材放宽锐度阈值
+  audio_rescue_peak_db: -18.0      # 高于此响度峰值或含人声时豁免视觉淘汰
+  timeline_bucket_minutes: 30      # 每 30 分钟行程保底保留至少 1 段代表镜头
+
+reframing:
+  vision_sample_fps: 5
+  damping_alpha: 0.08
+  deadzone_ratio: 0.08
+  max_upscale_ratio: 1.5
+  forbid_blur_background: true
+  forbid_hard_crop_when:
+    multi_face_span_ratio_gt: 0.45
+    crop_loss_ratio_gt: 0.60
+  # 以下 px / pt 参数均按 1080p 基准定义
+  portrait_in_landscape_modes:
+    single_photo:
+      style: paper_gallery
+      bg_day: "#F4F1EA"
+      bg_night: "#141413"
+      grain_pct: 1.5
+      height_ratio: 0.80
+      border_px: 2
+      border_color: "#DCD7CC"
+      exif_card_px: 20
+      duration_sec: 3.0
+    portrait_video_with_audio:
+      style: muted_darkroom_frame
+      bg_max_saturation: 0.12
+      bg_lightness_range: [0.10, 0.16]
+      height_ratio: 0.86
+      border_px: 2
+    multi_photo_cluster:
+      style: diptych_or_triptych
+      max_gap_minutes: 15
+      max_gps_meters: 150
+      gap_px_2: 24
+      gap_px_3: 18
+      stagger_fade_ms: 200
+
+narration:
+  enabled: true
+  tts_mode: qwen3-clone            # qwen3-clone | custom | design | indextts15
+  voice_ratio_target: [0.15, 0.22]
+  max_voice_ratio: 0.45
+  min_silence_gap_sec: 15.0
+  max_sentences_per_block: 2
+  chars_per_sentence: [6, 16]
+  speech_rate_cps: 3.5             # 首次克隆本人声音后建议以实测值覆盖
+  atempo_range: [0.92, 1.08]
+  lead_in_sec: 0.4
+  block_pause_sec: 0.2
+  tail_breath_sec: 0.8
+  cut_snap_tolerance_sec: 0.5
+  cer_retry_threshold: 0.08
+  max_retries: 2
+  forbid_mid_word_cut: true
+  banned_phrases:
+    - 走进
+    - 风景如画
+    - 岁月静好
+    - 治愈
+    - 烟火气
+    - 打卡
+    - 一场说走就走
+    - 令人流连忘返
+    - 仿佛置身于
+  tone_prompt: 像深夜发给好朋友的简短微信语音备忘，省去书面主语，写具体体感与小插曲，绝不用旅游宣传片和播音腔。
+
+subtitles:
+  format: ass
+  play_res_y: 1080                 # 固定 PlayResY=1080，由 libass 自动等比缩放到 720p / 4K
+  font_dir: "assets/fonts"
+  font_zh: "LXGW WenKai"           # 对应 assets/fonts/LXGWWenKai-Regular.ttf
+  font_en: "Optima"
+  size_zh: 38
+  size_en: 22
+  primary_color: "&H00EAECEF"
+  outline_color: "&H64141413"
+  back_color: "&H80000000"
+  outline: 0.8
+  shadow: 1.2
+  letter_spacing: 1.8
+  margin_v: 72
+  margin_v_avoid_face: 165         # 底部 15% 检出人脸时自动上移
+  strip_trailing_punct: true
+  max_chars_per_line: 16
+  min_duration_sec: 1.0
+
+audio:
+  sample_rate: 48000
+  denoise_filter: afftdn           # 免外部权重的 FFmpeg 轻降噪（替代缺权重的 arnndn）
+  master_lufs: -15.0
+  voice_gain_db: 0.0
+  voice_highpass_hz: 80
+  ambient_base_db: -6.0
+  ambient_duck_db: -8.0            # 旁白期间同期声相对下压 dB，保留空间底噪
+  bgm_base_db: -10.0
+  bgm_duck_db: -7.0                # 旁白期间 BGM 相对下压 dB（确定性包络）
+  duck_ramp_sec: 0.4
+  j_cut_lead_sec: 0.8
+  l_cut_tail_sec: 0.6
