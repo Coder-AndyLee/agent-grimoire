@@ -1,0 +1,122 @@
+# Agent Grimoire
+
+> **个人与开源共享的 AI Agent 魔导书** —— 每个一级文件夹都是一卷独立的 Skill 或自动化工作流，内含专属说明、执行指令与配套脚本，Clone 后即可在 Antigravity、Codex、Claude Code、Cursor 等 Agent 上即插即用。
+
+---
+
+## 已收录咒语（Skills & Workflows）
+
+<!-- CATALOG:START -->
+| 名称 | 说明 | 入口文档 |
+| :--- | :--- | :--- |
+| _（尚未收录，等待第一卷咒语写入）_ | 使用 `skill-packager` 即可自动新增并登记 | — |
+<!-- CATALOG:END -->
+
+> 点进任意目录即可查看该 Skill / 工作流的独立 `README.md`、前置依赖与使用示例。
+
+---
+
+## 快速开始：Clone 后如何生效
+
+先将仓库克隆到本地并进入目录：
+
+```bash
+git clone https://github.com/Coder-AndyLee/agent-grimoire.git
+cd agent-grimoire
+```
+
+> 也可通过 GitHub 页面 **Download ZIP** 下载解压；下文统一使用 `bash scripts/install.sh`，不依赖文件执行权限位。
+
+### 方式 A：直接让你的 Agent 帮你安装（推荐，最省心）
+
+在克隆后的 `agent-grimoire` 目录内打开你的 Agent（Antigravity、Codex、Claude Code、Cursor 等），直接复制发送：
+
+> 请阅读当前目录的 `README.md`，识别你当前所属的 Agent 类型；先执行 `bash scripts/install.sh --list` 查看收录的 skills，并用 `bash scripts/install.sh --target <对应目标> --dry-run` 预览安装计划让我确认目标路径（不要覆盖我已有的同名自定义配置）；我确认后再执行安装并验证是否生效。
+
+如果只想安装其中某一个技能（例如 `<skill-name>`），在对话里指名只装它即可（或在下方命令加 `--skill <skill-name>`）。
+
+**不想全局安装、只想临时试用？** 直接发给 Agent：
+
+> 请阅读当前目录下的 `<skill-name>/SKILL.md` 并按照其中的步骤帮我完成：你的具体任务描述。
+
+### 方式 B：命令行一键安装
+
+`scripts/install.sh` 支持全仓安装或通过 `--skill` 按需单选安装，内置归属校验（防误删）与覆盖自动备份。
+
+```bash
+# 0. 查看当前仓库已收录的 Skill / 工作流列表
+bash scripts/install.sh --list
+
+# 1. 预览安装计划（不改动任何文件）
+bash scripts/install.sh --target agy --dry-run
+
+# 2. 按你使用的 Agent 安装全部（或加 --skill <name1,name2> 仅安装指定项）
+bash scripts/install.sh --target agy          # Antigravity 全局（~/.gemini/config/skills）
+bash scripts/install.sh --target agents       # Codex 全局 / 多 Agent 共享目录（~/.agents/skills）
+bash scripts/install.sh --target codex        # Codex 本地目录（~/.codex/skills）
+bash scripts/install.sh --target claude       # Claude Code 全局（~/.claude/skills）
+bash scripts/install.sh --target cursor       # Cursor 全局（~/.cursor/skills）
+bash scripts/install.sh --target all          # 自动探测本机已安装的全局 Agent 并逐一安装
+
+# 3. 仅对单个项目生效
+bash scripts/install.sh --target project --project-dir /path/to/your-project         # AGY / Codex / Cursor
+bash scripts/install.sh --target claude-project --project-dir /path/to/your-project  # Claude Code
+```
+
+- **软链模式（推荐用于 `git pull` 自动同步更新）**：在命令末尾追加 `--mode link`（软链模式下请勿删除或移动本地 `agent-grimoire` 目录）。
+- **覆盖更新**：追加 `--force`（若目标处已有你自己编写的同名目录，脚本会先自动备份为 `.bak-<时间戳>`）。
+- **可选社区 CLI**：`npx skills add Coder-AndyLee/agent-grimoire`
+
+#### 各 Agent 安装路径速查
+
+| `--target` | 目标路径 | 适用 Agent |
+| :--- | :--- | :--- |
+| `agy` | `~/.gemini/config/skills` | Antigravity 全局（自动发现） |
+| `agents` | `~/.agents/skills` | Codex 全局 / 多 Agent 共享目录（AGY 需在 `~/.gemini/config/skills.json` 登记 `"path": "~/.agents/skills"`） |
+| `codex` | `~/.codex/skills` | Codex 本地技能目录 |
+| `claude` | `~/.claude/skills` | Claude Code 全局 |
+| `cursor` | `~/.cursor/skills` | Cursor 全局 |
+| `project` | `<project>/.agents/skills` | Antigravity / Codex / Cursor 单项目 |
+| `claude-project` | `<project>/.claude/skills` | Claude Code 单项目 |
+
+<details>
+<summary>手动安装命令（macOS / Linux / Windows PowerShell）</summary>
+
+**macOS / Linux**：
+```bash
+# 以单独安装某个目录为例（按需替换为 ~/.gemini/config/skills、~/.claude/skills 等）
+mkdir -p ~/.agents/skills
+cp -RL ./<skill-name> ~/.agents/skills/<skill-name>
+```
+
+**Windows (PowerShell)**（Windows 也可使用 WSL / Git Bash，或直接采用方式 A）：
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.agents\skills" | Out-Null
+Copy-Item -Recurse -Force ".\<skill-name>" "$HOME\.agents\skills\<skill-name>"
+```
+
+</details>
+
+---
+
+## 验证是否生效
+
+新开一轮 Agent 对话，任选以下方式确认：
+
+1. 直接输入 `/<skill-name>`（或在对话中点名该 Skill）。
+2. 发送：`请列出你当前已加载的可用 skills，确认目标技能是否在列表中并简述其触发条件。`
+
+## 更新与安全卸载
+
+- **更新**：
+  - `link` 模式：在仓库目录执行 `git pull` 即可同步生效。
+  - `copy` 模式：先 `git pull`，再运行 `bash scripts/install.sh --target <安装时的目标> --force`。
+- **安全卸载**（仅卸载由本仓库安装的软链或带来源标记的目录，不会误删你原有的同名自定义技能）：
+  ```bash
+  # 卸载全部（或追加 --skill <name> 仅卸载某一项）
+  bash scripts/install.sh --target <安装时的目标> --uninstall
+  ```
+
+## License
+
+MIT License — 详见 [LICENSE](./LICENSE)。
