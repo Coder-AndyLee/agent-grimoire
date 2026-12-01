@@ -16,7 +16,17 @@ import numpy as np
 from PIL import Image, ImageDraw
 import soundfile as sf
 
-from common import SCRIPTS_DIR, VLOG_ROOT, load_json, run_cmd, run_ffprobe_json, save_json_atomic, tool_env, tool_path
+from common import (
+    SCRIPTS_DIR,
+    VLOG_ROOT,
+    load_json,
+    load_yaml,
+    run_cmd,
+    run_ffprobe_json,
+    save_json_atomic,
+    tool_env,
+    tool_path,
+)
 
 
 def make_synthetic_dataset(raw_dir: Path, bgm_path: Path) -> None:
@@ -98,7 +108,7 @@ def make_synthetic_dataset(raw_dir: Path, bgm_path: Path) -> None:
         check=False,
     )
 
-    # 7. 合成 16 秒柔和三和弦测试 BGM WAV（含温和节拍感）
+    # 7. 合成 16 秒柔和三和弦测试 BGM（同时产出 WAV 与 M4A，用于回归 m4a 解码）
     sr = 48000
     t = np.linspace(0.0, 16.0, sr * 16, endpoint=False, dtype=np.float32)
     chord = (
@@ -112,6 +122,14 @@ def make_synthetic_dataset(raw_dir: Path, bgm_path: Path) -> None:
     bgm_path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(str(bgm_path), stereo, sr)
 
+    bgm_m4a = bgm_path.with_suffix(".m4a")
+    run_cmd([
+        ff, "-y", "-hide_banner", "-loglevel", "error",
+        "-i", str(bgm_path),
+        "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+        str(bgm_m4a),
+    ])
+
 
 def run_e2e() -> None:
     smoke_root = VLOG_ROOT / "projects/_smoke_e2e"
@@ -119,6 +137,7 @@ def run_e2e() -> None:
         shutil.rmtree(smoke_root)
     raw_dir = smoke_root / "_raw_synthetic"
     bgm_path = smoke_root / "_bgm_test.wav"
+    bgm_m4a = smoke_root / "_bgm_test.m4a"
     make_synthetic_dataset(raw_dir, bgm_path)
 
     pipeline = str(SCRIPTS_DIR / "run_pipeline.py")
@@ -126,7 +145,7 @@ def run_e2e() -> None:
     def _run(args: list[str]) -> None:
         subprocess.run([sys.executable, pipeline, *args], env=tool_env(), check=True)
 
-    # 1. prepare（入库 + 分析）
+    # 1. prepare（入库 + 分析，先带 WAV BGM 验证持久化到 trip.yaml）
     _run([
         "prepare",
         "--input-dir", str(raw_dir),
@@ -144,8 +163,36 @@ def run_e2e() -> None:
     assert len(rejected) >= 1, "模糊废片未被一级漏斗淘汰"
     assert (smoke_root / "rejected_contact_sheet.jpg").exists(), "缺少淘汰联系表"
     assert (smoke_root / "bgm_analysis.json").exists(), "缺少 BGM 分析"
+    assert load_yaml(smoke_root / "trip.yaml").get("bgm_path") == str(bgm_path.resolve()), "prepare 未将 bgm_path 写入 trip.yaml"
     assert any(c["color_profile"] == "hlg" for c in clips.values()), "未识别 HLG HDR"
     assert any(c["is_slowmo_candidate"] for c in clips.values()), "未识别 120fps 慢动作"
+
+    # 1b. 验证 BGM 清除、不自动盲选目录干扰音频、错路径早报错、以及 m4a 秒级 analyze-bgm
+    decoy_voice = smoke_root / "my_clone_voice.wav"
+    shutil.copy2(bgm_path, decoy_voice)
+    _run(["analyze-bgm", "--project", str(smoke_root), "--clear"])
+    assert not (smoke_root / "bgm_analysis.json").exists(), "清除 BGM 后未删除旧 bgm_analysis.json"
+    assert not load_yaml(smoke_root / "trip.yaml").get("bgm_path"), "清除 BGM 后 trip.yaml 仍有残留 bgm_path"
+    subprocess.run(
+        [sys.executable, str(SCRIPTS_DIR / "02_analyze.py"), "--project", str(smoke_root), "--bgm-only"],
+        env=tool_env(),
+        check=True,
+    )
+    assert not (smoke_root / "bgm_analysis.json").exists(), "未绑定 BGM 时意外盲选了目录里的干扰音频！"
+
+    bad_bgm = subprocess.run(
+        [sys.executable, pipeline, "analyze-bgm", "--project", str(smoke_root), "--bgm", str(smoke_root / "missing.m4a")],
+        env=tool_env(),
+        capture_output=True,
+        text=True,
+    )
+    assert bad_bgm.returncode != 0, "不存在的 BGM 路径应报错退出"
+
+    _run(["analyze-bgm", "--project", str(smoke_root), "--bgm", str(bgm_m4a)])
+    m4a_info = load_json(smoke_root / "bgm_analysis.json")
+    assert m4a_info and m4a_info["bgm_path"] == str(bgm_m4a.resolve()), "m4a analyze-bgm 产出路径不符"
+    assert m4a_info["duration_sec"] > 15.0 and m4a_info["bpm"] > 0, "m4a 解码或节拍分析结果异常"
+    assert load_yaml(smoke_root / "trip.yaml").get("bgm_path") == str(bgm_m4a.resolve()), "analyze-bgm 未持久化 trip.yaml"
 
     # 模拟 AI 看片后写入 semantic 分区 + edit_plan.json（含 2 句本地真实 TTS 中文旁白）
     for c in candidates:
@@ -184,10 +231,11 @@ def run_e2e() -> None:
             "slowmo_factor": 1.5 if c["is_slowmo_candidate"] else 1.0,
             "role": "story",
         })
+    # 故意不写 edit_plan.bgm_path，验证 03_reframe_layout 自动从 trip.yaml 回退并透传 bgm_offset_sec
     edit_plan = {
         "schema_version": "2.1",
         "canvas_mode": "landscape_compat",
-        "bgm_path": str(bgm_path),
+        "bgm_offset_sec": 1.5,
         "timeline": timeline,
         "narration_blocks": [
             {
@@ -209,6 +257,12 @@ def run_e2e() -> None:
     assert (smoke_root / "review.html").exists()
     ass_txt = (smoke_root / "build/preview/subtitles.ass").read_text(encoding="utf-8")
     assert "刚出车站就起风了" in ass_txt and "PlayResY: 1080" in ass_txt
+    prev_layout = load_json(smoke_root / "build/preview/layout_plan.json")
+    assert prev_layout["bgm_path"] == str(bgm_m4a.resolve()), "03_reframe_layout 未从 trip.yaml 回退 bgm_path"
+    assert prev_layout["bgm_offset_sec"] == 1.5, "layout_plan 未透传 bgm_offset_sec"
+    bgm_track, _ = sf.read(str(smoke_root / "build/preview/audio/track_bgm.wav"), dtype="float32")
+    assert float(np.max(np.abs(bgm_track))) > 0.01, "BGM 轨意外静音"
+    assert float(np.max(np.abs(bgm_track[:50]))) < float(np.max(np.abs(bgm_track))) * 0.2, "BGM 头部淡入未生效"
 
     # 3. 额外检验储备能力 pure_portrait（纯竖屏 1080x1920 排版安全降级）
     subprocess.run(
@@ -225,16 +279,19 @@ def run_e2e() -> None:
     port_plan = load_json(smoke_root / "build/preview/layout_plan.json")
     assert port_plan["canvas_w"] == 540 and port_plan["canvas_h"] == 960
 
-    # 4. final（4K landscape_compat 含真实 10-bit HLG->709 libplacebo + 三轨母带 + FCPXML v1.10）
+    # 4. final（4K landscape_compat 含真实 10-bit HLG->709 libplacebo + 三轨母带 + FCPXML + 无 BGM 母带）
     _run([
         "final",
         "--project", str(smoke_root),
         "--canvas-mode", "landscape_compat",
         "--tts-mode", "custom",
+        "--export-no-bgm",
     ])
     final_mp4 = smoke_root / "output/final_landscape_compat.mp4"
+    no_bgm_mp4 = smoke_root / "output/final_landscape_compat_no_bgm.mp4"
     fcpxml = smoke_root / "output/timeline.fcpxml"
     assert final_mp4.exists() and final_mp4.stat().st_size > 20000
+    assert no_bgm_mp4.exists() and no_bgm_mp4.stat().st_size > 20000, "缺少 --export-no-bgm 导出成片"
     assert fcpxml.exists()
 
     fprobe = run_ffprobe_json(final_mp4)
@@ -242,6 +299,10 @@ def run_e2e() -> None:
     astream = next(s for s in fprobe["streams"] if s["codec_type"] == "audio")
     assert int(vstream["width"]) == 3840 and int(vstream["height"]) == 2160
     assert int(astream["sample_rate"]) == 48000
+
+    nb_probe = run_ffprobe_json(no_bgm_mp4)
+    nb_v = next(s for s in nb_probe["streams"] if s["codec_type"] == "video")
+    assert int(nb_v["width"]) == 3840 and int(nb_v["height"]) == 2160
 
     root = ET.fromstring(fcpxml.read_text(encoding="utf-8").split("\n", 2)[2])
     assert root.tag == "fcpxml" and root.attrib["version"] == "1.10"
@@ -251,6 +312,7 @@ def run_e2e() -> None:
     print(f"  preview_720p : {prev_mp4} ({prev_mp4.stat().st_size // 1024} KB)")
     print(f"  review.html  : {smoke_root / 'review.html'}")
     print(f"  final_4k     : {final_mp4} ({final_mp4.stat().st_size // 1024} KB, {vstream['width']}x{vstream['height']})")
+    print(f"  final_no_bgm : {no_bgm_mp4} ({no_bgm_mp4.stat().st_size // 1024} KB)")
     print(f"  fcpxml       : {fcpxml}")
 
 

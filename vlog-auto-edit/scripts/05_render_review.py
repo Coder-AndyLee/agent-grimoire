@@ -29,6 +29,7 @@ from common import (
     load_manifest,
     load_style,
     run_cmd,
+    run_ffprobe_json,
     tool_path,
 )
 
@@ -276,6 +277,67 @@ def _build_duck_envelope(total_samples: int, sr: int, voice_spans: list[tuple[fl
     return env[:, None]
 
 
+def _probe_audio_duration(media_path: Path) -> float:
+    """用 ffprobe 获取音频总时长（秒），失败时返回 0.0。"""
+    try:
+        info = run_ffprobe_json(media_path)
+        return max(0.0, float(info.get("format", {}).get("duration", 0.0) or 0.0))
+    except Exception:
+        return 0.0
+
+
+def _loop_with_crossfade(arr: np.ndarray, total_n: int, fade_n: int) -> np.ndarray:
+    """当 BGM 短于成片时用交叉淡化拼接循环，避免硬接产生突兀断层。"""
+    if len(arr) >= total_n:
+        return arr[:total_n].copy()
+    fade = min(max(0, fade_n), len(arr) // 4)
+    if fade <= 1:
+        reps = (total_n // len(arr)) + 1
+        return np.tile(arr, (reps, 1))[:total_n]
+
+    out = arr.copy()
+    fade_out = np.linspace(1.0, 0.0, fade, dtype=np.float32)[:, None]
+    fade_in = np.linspace(0.0, 1.0, fade, dtype=np.float32)[:, None]
+    while len(out) < total_n:
+        seam = out[-fade:] * fade_out + arr[:fade] * fade_in
+        out = np.concatenate([out[:-fade], seam, arr[fade:]], axis=0)
+    return out[:total_n]
+
+
+def _normalize_master_wav(
+    mixed: np.ndarray,
+    raw_path: Path,
+    norm_path: Path,
+    *,
+    sr: int,
+    target_lufs: float,
+) -> Path:
+    """写原始混音并做静音保护与 loudnorm 响度归一。"""
+    sf.write(str(raw_path), mixed, sr)
+    if float(np.max(np.abs(mixed))) < 1e-5:
+        norm_path.write_bytes(raw_path.read_bytes())
+        return norm_path
+    run_cmd(
+        [
+            tool_path("ffmpeg"),
+            "-y",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-i",
+            str(raw_path),
+            "-af",
+            f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=11",
+            "-ar",
+            str(sr),
+            "-c:a",
+            "pcm_s16le",
+            str(norm_path),
+        ]
+    )
+    return norm_path
+
+
 def render_three_track_audio(
     project_dir: Path,
     layout_plan: dict[str, Any],
@@ -283,6 +345,7 @@ def render_three_track_audio(
     style: dict[str, Any],
     *,
     stage: str,
+    export_no_bgm: bool = False,
 ) -> dict[str, Path]:
     """用 Python 离线预混旁白/同期声/BGM 三条整轨 WAV，再用 FFmpeg 双遍 loudnorm 归一输出母带。"""
     aud_cfg = style["audio"]
@@ -353,19 +416,60 @@ def render_three_track_audio(
         )
         track_ambient *= amb_env
 
-    # 3. BGM 整轨（确定性时间包络柔降 + 尾部 2.5s 淡出）
-    bgm_path_str = layout_plan.get("bgm_path", "")
-    if bgm_path_str and Path(bgm_path_str).exists():
-        bgm_arr = _load_stereo_48k(Path(bgm_path_str), sr=sr)
+    # 3. BGM 整轨（支持 offset 截取、响度归一、交叉淡化循环、头部淡入、旁白闪避与尾部淡出）
+    bgm_path_str = str(layout_plan.get("bgm_path", "") or "").strip()
+    bgm_offset_sec = max(0.0, float(layout_plan.get("bgm_offset_sec", 0.0) or 0.0))
+    if bgm_path_str and not Path(bgm_path_str).exists():
+        print(f"警告：layout_plan 中的 BGM 文件不存在，本次将以无 BGM 混音 -> {bgm_path_str}")
+    elif bgm_path_str:
+        bgm_file = Path(bgm_path_str)
+        src_dur = _probe_audio_duration(bgm_file)
+        if src_dur > 0.0 and bgm_offset_sec >= max(0.0, src_dur - 0.5):
+            print(
+                f"警告：bgm_offset_sec={bgm_offset_sec:.2f}s 超出音频时长 {src_dur:.2f}s，已回退从 0.0s 起播"
+            )
+            bgm_offset_sec = 0.0
+
+        # 先把不同流派的 BGM 归一到统一基准（默认 -14 LUFS），再叠加风格卡的 bgm_base_db / bgm_duck_db
+        bgm_norm_lufs = float(aud_cfg.get("bgm_norm_lufs", -14.0))
+        norm_af = f"loudnorm=I={bgm_norm_lufs:.1f}:TP=-1.5:LRA=11"
+        bgm_arr = _load_stereo_48k(
+            bgm_file,
+            sr=sr,
+            start_sec=bgm_offset_sec if bgm_offset_sec > 0.0 else None,
+            dur_sec=total_sec + 2.0,
+            af=norm_af,
+        )
+        if bgm_arr.size == 0:
+            # 极短或极端信号下 loudnorm 可能失败，降级为无滤波解码避免静默丢轨
+            bgm_arr = _load_stereo_48k(
+                bgm_file,
+                sr=sr,
+                start_sec=bgm_offset_sec if bgm_offset_sec > 0.0 else None,
+                dur_sec=total_sec + 2.0,
+            )
+
         if bgm_arr.size > 0:
             bgm_gain = db_to_linear(float(aud_cfg.get("bgm_base_db", -10.0)))
-            reps = (total_n // len(bgm_arr)) + 1
-            looped = np.tile(bgm_arr, (reps, 1))[:total_n] * bgm_gain
+            if len(bgm_arr) < total_n:
+                avail_sec = len(bgm_arr) / sr
+                print(
+                    f"提示：BGM 可用段（{avail_sec:.1f}s）短于成片（{total_sec:.1f}s），"
+                    "已在循环接缝启用 1.5s 交叉淡化"
+                )
+            looped = _loop_with_crossfade(bgm_arr, total_n, int(1.5 * sr)) * bgm_gain
             if voice_spans:
                 bgm_env = _build_duck_envelope(
-                    total_n, sr, voice_spans, float(aud_cfg.get("bgm_duck_db", -7.0)), float(aud_cfg.get("duck_ramp_sec", 0.4))
+                    total_n,
+                    sr,
+                    voice_spans,
+                    float(aud_cfg.get("bgm_duck_db", -7.0)),
+                    float(aud_cfg.get("duck_ramp_sec", 0.4)),
                 )
                 looped *= bgm_env
+            fade_head = min(total_n // 6, int(float(aud_cfg.get("bgm_fade_in_sec", 0.4)) * sr))
+            if fade_head > 1:
+                looped[:fade_head] *= np.linspace(0.0, 1.0, fade_head, dtype=np.float32)[:, None]
             fade_tail = min(total_n // 3, int(2.5 * sr))
             if fade_tail > 1:
                 looped[-fade_tail:] *= np.linspace(1.0, 0.0, fade_tail, dtype=np.float32)[:, None]
@@ -381,34 +485,18 @@ def render_three_track_audio(
     sf.write(str(p_amb), np.clip(track_ambient, -0.98, 0.98), sr)
     sf.write(str(p_bgm), np.clip(track_bgm, -0.98, 0.98), sr)
 
-    mixed = np.tanh(track_voice + track_ambient + track_bgm)
-    sf.write(str(p_raw_mix), mixed, sr)
-
     target_lufs = float(aud_cfg.get("master_lufs", -15.0))
-    # 若全轨静音则直接复用避免 loudnorm 产生 NaN
-    if float(np.max(np.abs(mixed))) < 1e-5:
-        p_master.write_bytes(p_raw_mix.read_bytes())
-    else:
-        run_cmd(
-            [
-                tool_path("ffmpeg"),
-                "-y",
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-i",
-                str(p_raw_mix),
-                "-af",
-                f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=11",
-                "-ar",
-                str(sr),
-                "-c:a",
-                "pcm_s16le",
-                str(p_master),
-            ]
-        )
+    mixed = np.tanh(track_voice + track_ambient + track_bgm)
+    _normalize_master_wav(mixed, p_raw_mix, p_master, sr=sr, target_lufs=target_lufs)
 
-    return {"voice": p_voice, "ambient": p_amb, "bgm": p_bgm, "master": p_master}
+    result = {"voice": p_voice, "ambient": p_amb, "bgm": p_bgm, "master": p_master}
+    if export_no_bgm:
+        p_raw_no_bgm = out_dir / "master_no_bgm_raw.wav"
+        p_master_no_bgm = out_dir / "master_no_bgm_norm.wav"
+        mixed_no_bgm = np.tanh(track_voice + track_ambient)
+        _normalize_master_wav(mixed_no_bgm, p_raw_no_bgm, p_master_no_bgm, sr=sr, target_lufs=target_lufs)
+        result["master_no_bgm"] = p_master_no_bgm
+    return result
 
 
 def mux_final_mp4(
@@ -717,7 +805,13 @@ def write_fcpxml_v110(
     return out_xml
 
 
-def run_render(project_dir: Path, *, style_path: Path, stage: str) -> None:
+def run_render(
+    project_dir: Path,
+    *,
+    style_path: Path,
+    stage: str,
+    export_no_bgm: bool = False,
+) -> None:
     style = load_style(style_path)
     manifest = load_manifest(project_dir)
     layout_plan = load_json(project_dir / f"build/{stage}/layout_plan.json")
@@ -730,12 +824,25 @@ def run_render(project_dir: Path, *, style_path: Path, stage: str) -> None:
     print(f"[1/4] 硬件加速渲染视频段 [{stage} | {layout_plan['canvas_w']}x{layout_plan['canvas_h']}]...")
     video_only = render_video_segments(project_dir, layout_plan, manifest, style, stage=stage)
 
+    want_no_bgm = export_no_bgm and stage == "final"
     print("[2/4] Python 离线预混三轨 48kHz 母带（旁白 / 同期声 J-L cut / BGM 包络）...")
-    audio_tracks = render_three_track_audio(project_dir, layout_plan, narration_data, style, stage=stage)
+    audio_tracks = render_three_track_audio(
+        project_dir,
+        layout_plan,
+        narration_data,
+        style,
+        stage=stage,
+        export_no_bgm=want_no_bgm,
+    )
 
     out_mp4 = project_dir / ("preview_720p.mp4" if stage == "preview" else f"output/final_{layout_plan['canvas_mode']}.mp4")
     print(f"[3/4] 封装成片与 ASS 字幕 -> {out_mp4.name} ...")
     mux_final_mp4(video_only, audio_tracks["master"], ass_path, out_mp4, stage=stage)
+
+    if want_no_bgm and "master_no_bgm" in audio_tracks:
+        no_bgm_mp4 = project_dir / f"output/final_{layout_plan['canvas_mode']}_no_bgm.mp4"
+        print(f"[3b/4] 额外封装无 BGM 成片母带 -> {no_bgm_mp4.name} ...")
+        mux_final_mp4(video_only, audio_tracks["master_no_bgm"], ass_path, no_bgm_mp4, stage=stage)
 
     if stage == "preview":
         html_path = generate_review_html(project_dir, out_mp4, layout_plan, manifest, narration_data)
@@ -750,12 +857,18 @@ def main() -> None:
     parser.add_argument("--project", required=True)
     parser.add_argument("--style", default=str(DEFAULT_STYLE_PATH))
     parser.add_argument("--stage", choices=["preview", "final"], default="preview")
+    parser.add_argument(
+        "--export-no-bgm",
+        action="store_true",
+        help="final 阶段额外导出不含 BGM 的成片母带（保留旁白与同期声）",
+    )
     args = parser.parse_args()
 
     run_render(
         Path(args.project).expanduser(),
         style_path=Path(args.style).expanduser(),
         stage=args.stage,
+        export_no_bgm=args.export_no_bgm,
     )
 
 

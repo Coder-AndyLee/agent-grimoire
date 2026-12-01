@@ -23,10 +23,9 @@ from PIL import Image, ImageDraw, ImageFont
 from scenedetect import ContentDetector, detect
 
 from common import (
-    AUDIO_EXTS,
     DEFAULT_FONT_FILE,
     DEFAULT_STYLE_PATH,
-    VLOG_ROOT,
+    decode_audio_to_wav,
     load_manifest,
     load_style,
     load_yaml,
@@ -313,8 +312,10 @@ def render_rejected_contact_sheet(rejected: list[dict[str, Any]], out_path: Path
 
 
 def analyze_bgm(bgm_path: Path) -> dict[str, Any]:
-    """用 librosa 提取 BGM 节拍、BPM 与能量情绪段落（intro/verse/chorus/outro）。"""
-    y, sr = librosa.load(str(bgm_path), sr=22050, mono=True)
+    """用 FFmpeg 统一解码后由 librosa 提取 BGM 节拍、BPM 与能量情绪段落（intro/verse/chorus/outro）。"""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_wav = decode_audio_to_wav(bgm_path, Path(tmpdir) / "bgm_22k.wav", sr=22050, mono=True)
+        y, sr = librosa.load(str(tmp_wav), sr=22050, mono=True)
     duration = float(len(y) / sr)
     tempo, beat_frames = librosa.beat.beat_track(y=y, sr=sr)
     bpm = float(np.asarray(tempo).reshape(-1)[0]) if np.size(tempo) else 100.0
@@ -354,13 +355,73 @@ def analyze_bgm(bgm_path: Path) -> dict[str, Any]:
     }
 
 
+def _clear_stale_bgm_analysis(project_dir: Path) -> None:
+    """无有效 BGM 时清理旧的 bgm_analysis.json，避免下游误拾取上次分析结果。"""
+    analysis_path = project_dir / "bgm_analysis.json"
+    if analysis_path.exists():
+        analysis_path.unlink()
+        print("已清理旧的 bgm_analysis.json（当前未绑定 BGM）")
+
+
+def run_bgm_analysis(
+    project_dir: Path,
+    *,
+    bgm_path: Path | None,
+    strict_missing: bool = False,
+) -> dict[str, Any] | None:
+    """独立解析并分析项目 BGM。
+
+    路径解析优先级：显式 --bgm > trip.yaml 中的 bgm_path > 无 BGM。
+    刻意不扫描项目目录或全局 bgm/ 盲选，防止误拾克隆干声或破坏“看片后智能推荐配乐”触发条件。
+    """
+    resolved_bgm = bgm_path
+    from_explicit = bgm_path is not None
+
+    if resolved_bgm is None:
+        trip_path = project_dir / "trip.yaml"
+        trip_cfg = load_yaml(trip_path) if trip_path.exists() else {}
+        trip_bgm = str(trip_cfg.get("bgm_path", "") or "").strip()
+        if trip_bgm:
+            resolved_bgm = Path(trip_bgm).expanduser()
+
+    if resolved_bgm is None:
+        _clear_stale_bgm_analysis(project_dir)
+        return None
+
+    if not resolved_bgm.exists():
+        _clear_stale_bgm_analysis(project_dir)
+        if from_explicit or strict_missing:
+            raise SystemExit(f"指定的 BGM 文件不存在: {resolved_bgm}")
+        print(f"警告：trip.yaml 中的 bgm_path 不存在，已忽略并清理旧分析: {resolved_bgm}")
+        return None
+
+    bgm_info = analyze_bgm(resolved_bgm)
+    save_json_atomic(project_dir / "bgm_analysis.json", bgm_info)
+    print(
+        f"BGM 分析完成：{resolved_bgm.name} | BPM={bgm_info['bpm']} | "
+        f"时长={bgm_info['duration_sec']}s | 段落={len(bgm_info['sections'])}"
+    )
+    return bgm_info
+
+
 def run_analyze(
     project_dir: Path,
     *,
     bgm_path: Path | None,
     style_path: Path,
     skip_whisper: bool,
+    bgm_only: bool = False,
 ) -> None:
+    project_dir.mkdir(parents=True, exist_ok=True)
+    # 独立补挂/重分析 BGM 时直接早退，不读 manifest、不重跑初筛与 Whisper
+    if bgm_only:
+        run_bgm_analysis(project_dir, bgm_path=bgm_path, strict_missing=bool(bgm_path))
+        return
+
+    # 显式传入的 --bgm 在耗时的视频分析前先校验存在性，避免最后一步才失败
+    if bgm_path is not None and not bgm_path.exists():
+        raise SystemExit(f"指定的 BGM 文件不存在: {bgm_path}")
+
     style = load_style(style_path)
     funnel = style["funnel"]
     manifest = load_manifest(project_dir)
@@ -587,23 +648,7 @@ def run_analyze(
         },
     )
 
-    # 分析 BGM（若未传参数，自动在项目 bgm 或全局 bgm/ 寻找第一首音频）
-    resolved_bgm = bgm_path
-    if resolved_bgm is None:
-        trip_cfg = load_yaml(project_dir / "trip.yaml")
-        if trip_cfg.get("bgm_path"):
-            resolved_bgm = Path(trip_cfg["bgm_path"])
-        else:
-            for folder in (project_dir, VLOG_ROOT / "bgm"):
-                found = sorted(p for p in folder.glob("*") if p.is_file() and p.suffix.lower() in AUDIO_EXTS)
-                if found:
-                    resolved_bgm = found[0]
-                    break
-
-    if resolved_bgm and resolved_bgm.exists():
-        bgm_info = analyze_bgm(resolved_bgm)
-        save_json_atomic(project_dir / "bgm_analysis.json", bgm_info)
-        print(f"BGM 分析完成：{resolved_bgm.name} | BPM={bgm_info['bpm']} | 时长={bgm_info['duration_sec']}s | 段落={len(bgm_info['sections'])}")
+    run_bgm_analysis(project_dir, bgm_path=bgm_path, strict_missing=bool(bgm_path))
 
     print(
         f"分析完成：总切片 {len(clips_list)} 段 -> 候选 {len(candidates)} 段（{len(batches)} 批）| "
@@ -617,6 +662,7 @@ def main() -> None:
     parser.add_argument("--bgm", default="", help="可选 BGM 音频路径")
     parser.add_argument("--style", default=str(DEFAULT_STYLE_PATH), help="风格配置 YAML")
     parser.add_argument("--skip-whisper", action="store_true", help="跳过现场口播 Whisper 转写（快速调试用）")
+    parser.add_argument("--bgm-only", action="store_true", help="仅分析或清理项目 BGM，不重跑素材初筛与 Whisper")
     args = parser.parse_args()
 
     run_analyze(
@@ -624,6 +670,7 @@ def main() -> None:
         bgm_path=Path(args.bgm).expanduser() if args.bgm else None,
         style_path=Path(args.style).expanduser(),
         skip_whisper=args.skip_whisper,
+        bgm_only=args.bgm_only,
     )
 
 

@@ -129,8 +129,10 @@ audio:
   voice_highpass_hz: 80
   ambient_base_db: -6.0
   ambient_duck_db: -8.0            # 旁白期间同期声相对下压 dB，保留空间底噪
+  bgm_norm_lufs: -14.0             # 先将不同流派 BGM 统一归一到 -14 LUFS 基准，再叠加 bgm_base_db
   bgm_base_db: -10.0
   bgm_duck_db: -7.0                # 旁白期间 BGM 相对下压 dB（确定性包络）
+  bgm_fade_in_sec: 0.4             # BGM 头部淡入时长，防止从副歌起播突兀
   duck_ramp_sec: 0.4
   j_cut_lead_sec: 0.8
   l_cut_tail_sec: 0.6

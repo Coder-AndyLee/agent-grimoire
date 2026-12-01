@@ -84,6 +84,39 @@ def run_ffprobe_json(media_path: Path) -> dict[str, Any]:
     return json.loads(proc.stdout)
 
 
+def decode_audio_to_wav(
+    src_media: Path,
+    dst_wav: Path,
+    *,
+    sr: int = 22050,
+    mono: bool = True,
+) -> Path:
+    """统一通过项目 FFmpeg 解码任意音频（含 m4a/aac/flac/mp3）为 PCM WAV，绕开 librosa 缺 audioread 限制。"""
+    dst_wav.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        tool_path("ffmpeg"),
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        str(src_media),
+        "-vn",
+        "-ac",
+        "1" if mono else "2",
+        "-ar",
+        str(sr),
+        "-c:a",
+        "pcm_s16le",
+        str(dst_wav),
+    ]
+    proc = run_cmd(cmd, check=False)
+    if proc.returncode != 0 or not dst_wav.exists():
+        err = (proc.stderr or "").strip() or f"exit={proc.returncode}"
+        raise RuntimeError(f"FFmpeg 解码音频失败 ({src_media.name}): {err}")
+    return dst_wav
+
+
 def run_exiftool_json(paths: list[Path]) -> dict[str, dict[str, Any]]:
     if not paths:
         return {}

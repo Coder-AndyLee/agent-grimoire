@@ -226,11 +226,37 @@ def generate_auto_draft_plan(project_dir: Path, manifest: dict[str, Any], style:
         "schema_version": "2.1",
         "canvas_mode": load_yaml(project_dir / "trip.yaml").get("canvas_mode", style["canvas"]["default_mode"]),
         "bgm_path": (load_json(project_dir / "bgm_analysis.json") or {}).get("bgm_path", ""),
+        "bgm_offset_sec": 0.0,
         "timeline": items,
         "narration_blocks": [],
     }
     save_json_atomic(project_dir / "edit_plan.json", plan)
     return plan
+
+
+def _resolve_bgm_path(
+    edit_plan: dict[str, Any],
+    trip_cfg: dict[str, Any],
+    project_dir: Path,
+) -> str:
+    """按 edit_plan -> trip.yaml -> bgm_analysis.json 依次回退解析 BGM 路径。"""
+    if edit_plan.get("bgm_enabled") is False:
+        return ""
+    bgm_analysis = load_json(project_dir / "bgm_analysis.json") or {}
+    candidates = [
+        edit_plan.get("bgm_path"),
+        trip_cfg.get("bgm_path"),
+        bgm_analysis.get("bgm_path"),
+    ]
+    for raw in candidates:
+        text = str(raw or "").strip()
+        if not text:
+            continue
+        p = Path(text).expanduser()
+        if p.exists():
+            return str(p.resolve())
+        print(f"警告：BGM 路径不存在，跳过该候选 -> {p}")
+    return ""
 
 
 def build_layout_plan(
@@ -350,6 +376,14 @@ def build_layout_plan(
         layout_items.append(entry)
         timeline_cursor += out_dur
 
+    resolved_bgm = _resolve_bgm_path(edit_plan, trip_cfg, project_dir)
+    raw_offset = edit_plan.get("bgm_offset_sec", 0.0)
+    try:
+        bgm_offset_sec = max(0.0, float(raw_offset or 0.0))
+    except (TypeError, ValueError):
+        print(f"警告：bgm_offset_sec 无效 ({raw_offset!r})，已回退为 0.0")
+        bgm_offset_sec = 0.0
+
     out_plan = {
         "schema_version": "2.1",
         "stage": stage,
@@ -358,7 +392,8 @@ def build_layout_plan(
         "canvas_h": canvas_h,
         "fps": int(style["canvas"]["fps"]),
         "total_duration_sec": round(timeline_cursor, 3),
-        "bgm_path": edit_plan.get("bgm_path", ""),
+        "bgm_path": resolved_bgm,
+        "bgm_offset_sec": round(bgm_offset_sec, 3),
         "items": layout_items,
     }
     save_json_atomic(project_dir / f"build/{stage}/layout_plan.json", out_plan)

@@ -1,6 +1,6 @@
 # vlog-auto-edit
 
-> 面向 Apple Silicon Mac 的本地旅行 Vlog 自动剪辑流水线：把手机 + 运动相机混拍素材放进单文件夹，通过本地固化脚本完成入库初筛、横竖屏重构图（纸感画册 / 暗房框 / 安全裁切）、本地 MLX 本人声音克隆配音、采样级零错字 ASS 字幕、720p 交互审片页与 4K 成片 / DaVinci Resolve FCPXML 导出。
+> 面向 Apple Silicon Mac 的本地旅行 Vlog 自动剪辑流水线：把手机 + 运动相机混拍素材放进单文件夹，通过本地固化脚本完成入库初筛、看片后按画面情绪智能推荐配乐与节拍分析、横竖屏重构图（纸感画册 / 暗房框 / 安全裁切）、本地 MLX 本人声音克隆配音、采样级零错字 ASS 字幕、720p 交互审片页与 4K 成片 / DaVinci Resolve FCPXML 导出。
 
 [← 返回仓库总目录](../README.md)
 
@@ -109,6 +109,19 @@ python ~/.gemini/config/skills/vlog-auto-edit/scripts/smoke_e2e.py
 
 - **日常一键剪旅行 Vlog（默认 16:9 横屏兼容竖屏）**：
   > 用 `vlog-auto-edit` 把 `/path/to/kyoto-trip` 里的照片和视频剪成一条 1 分钟左右的日系散文旅行 Vlog，城市写“京都”，Pocket 开了机内 NC。
+- **看完片后再按画面情绪选配乐并秒级补挂**：
+  > 先别指定 BGM，看完素材后按画面氛围帮我推荐 3~5 首适合有旁白的配乐；我放好本地音频后再挂上去踩点排片。
+  ```bash
+  source <SKILL_DIR>/scripts/env.sh
+  python <SKILL_DIR>/scripts/run_pipeline.py analyze-bgm \
+    --project "$VLOG_HOME/projects/kyoto-trip" --bgm /path/to/bgm.m4a
+  ```
+- **导出终版同时留一份无 BGM 母带（便于在抖音/小红书叠加平台正版曲库）**：
+  ```bash
+  source <SKILL_DIR>/scripts/env.sh
+  python <SKILL_DIR>/scripts/run_pipeline.py final \
+    --project "$VLOG_HOME/projects/kyoto-trip" --export-no-bgm
+  ```
 - **按需切换纯竖屏画幅发短视频**：
   > 基于刚才的项目重新导出 `pure_portrait` 竖屏版（1080×1920），旁白用我的参考干声 `/path/to/my-voice.m4a` 克隆配音。
 - **单独试听本地克隆声音**：
