@@ -1,0 +1,30 @@
+{
+  "repoMatch": "org/my-private-repo",
+  "titlePrefix": "MyProject",
+  "docUrl": "https://docs.example.com/design-spec",
+  "linkTemplates": {
+    "leftUrl": "https://git.example.com/org/repo/blob/{leftRef}/{oldPath}",
+    "rightUrl": "https://git.example.com/org/repo/blob/{rightRef}/{path}"
+  },
+  "redaction": {
+    "internalDomains": [
+      "intranet.example.com",
+      "wiki.example.org"
+    ],
+    "literalTerms": [
+      { "term": "InternalCodename", "alias": "PROJECT_ALPHA" },
+      "PrivateTeamName"
+    ],
+    "regexRules": [
+      {
+        "name": "internal_ticket",
+        "pattern": "\\bPROJ-\\d{4,}\\b",
+        "prefix": "TICKET"
+      }
+    ],
+    "allowlist": [
+      "docs.python.org",
+      "github.com"
+    ]
+  }
+}

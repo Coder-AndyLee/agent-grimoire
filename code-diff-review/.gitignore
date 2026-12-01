@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.local.json
+profile.json
+redaction-map*.json
+review-out/

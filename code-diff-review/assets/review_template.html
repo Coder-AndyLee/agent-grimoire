@@ -1,0 +1,2000 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src __SCRIPT_HASH__; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>__TITLE__</title>
+<style>
+:root{
+  --bg:#f6f7fb;--surface:#ffffff;--surface-alt:#f9fafc;--sidebar:#f1f2f7;
+  --ink:#1f2328;--muted:#59636e;--border:#d8dee4;--border-soft:#e8ecf0;
+  --accent:#4f46e5;--accent-soft:#eef2ff;--accent-ink:#3730a3;
+  --add-bg:#e6ffec;--add-ln:#ccffd8;--add-mark:#abf2bc;--add-ink:#1a7f37;
+  --del-bg:#ffebe9;--del-ln:#ffd7d5;--del-mark:#ff818266;--del-ink:#cf222e;
+  --warn-bg:#fff8c5;--warn-border:#d4a72c;--warn-ink:#6e4b00;
+  --info-bg:#f0f6ff;--info-border:#54aeff;--info-ink:#0969da;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans SC",sans-serif;
+  --top-h:52px;--rail-w:276px;--guide-w:330px;--row-h:22px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.55 var(--sans);overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select{cursor:pointer}
+a{color:var(--accent-ink);text-decoration:none}
+a:hover{text-decoration:underline}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+.btn{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:12px;line-height:1.3;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.btn:hover{background:#f3f4f8;border-color:#bfc7d1}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.primary:hover{background:#4338ca}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover{background:#ffffff1f}
+.btn.sm{padding:3px 7px;font-size:11px}
+
+.topbar{
+  height:var(--top-h);background:#1b1f32;color:#f3f4f8;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:0 16px;position:sticky;top:0;z-index:40;box-shadow:0 1px 4px #0003
+}
+.top-left,.top-right{display:flex;align-items:center;gap:10px;min-width:0}
+.brand{display:flex;align-items:center;gap:8px;font-weight:650;font-size:14px;min-width:0}
+.brand-mark{width:10px;height:10px;background:#818cf8;transform:rotate(45deg);flex-shrink:0}
+.brand-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42vw}
+.mode-tabs{display:inline-flex;background:#2a304a;padding:3px;border-radius:7px;gap:2px;flex-shrink:0}
+.mode-tabs button{border:0;background:transparent;color:#c7cde3;padding:4px 11px;border-radius:5px;font-size:12px;font-weight:500}
+.mode-tabs button.active{background:#fff;color:#1b1f32;font-weight:600}
+.topbar a{color:#c7d2fe;font-size:12px;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:500;white-space:nowrap}
+.pill.neutral{background:#e5e7eb;color:#374151}
+.pill.accent{background:var(--accent-soft);color:var(--accent-ink)}
+.pill.green{background:#dafbe1;color:var(--add-ink)}
+.pill.red{background:#ffebe9;color:var(--del-ink)}
+.pill.amber{background:var(--warn-bg);color:var(--warn-ink)}
+.pill.blue{background:var(--info-bg);color:var(--info-ink)}
+.pill.dark-amber{background:#fbbf2426;color:#fde68a;border:1px solid #fbbf2444}
+.pill.dark-green{background:#34d39926;color:#a7f3d0;border:1px solid #34d39944}
+
+.shell{display:grid;grid-template-columns:var(--rail-w) minmax(0,1fr);min-height:calc(100vh - var(--top-h))}
+.shell.rail-hidden{grid-template-columns:minmax(0,1fr)}
+.shell.rail-hidden .rail{display:none}
+.shell.full-mode{height:calc(100vh - var(--top-h));overflow:hidden}
+
+.rail{
+  background:var(--sidebar);border-right:1px solid var(--border);
+  position:sticky;top:var(--top-h);height:calc(100vh - var(--top-h));
+  display:flex;flex-direction:column;min-width:0
+}
+.rail-head{padding:12px;border-bottom:1px solid var(--border-soft)}
+.rail-search{width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:12px}
+.filter-row{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.filter-chip{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:2px 8px;font-size:11px;color:var(--muted)}
+.filter-chip.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.file-tree{flex:1;overflow:auto;padding:8px}
+.tree-dir{margin-bottom:4px}
+.tree-dir > summary{
+  list-style:none;cursor:pointer;padding:4px 6px;border-radius:5px;
+  font-size:11.5px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:5px
+}
+.tree-dir > summary:hover{background:#e5e7f0}
+.tree-dir > summary::before{content:"▾";font-size:10px;display:inline-block;width:10px}
+.tree-dir:not([open]) > summary::before{content:"▸"}
+.tree-children{padding-left:10px}
+.file-item{
+  width:100%;border:0;background:transparent;text-align:left;padding:6px 8px;
+  border-radius:6px;margin-bottom:2px;display:flex;align-items:flex-start;gap:7px;font-size:12px
+}
+.file-item:hover{background:#e6e8f2}
+.file-item.active{background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 3px 0 var(--accent)}
+.file-item .rev-dot{font-size:11px;line-height:1.4;color:var(--muted);flex-shrink:0}
+.file-item.reviewed .rev-dot{color:var(--add-ink);font-weight:700}
+.file-item .f-meta{min-width:0;flex:1}
+.file-item .f-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.file-item .f-sub{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted);margin-top:2px}
+.st-tag{font-family:var(--mono);font-size:10px;font-weight:700;padding:0 4px;border-radius:3px}
+.st-A{background:#dafbe1;color:var(--add-ink)}
+.st-M{background:var(--info-bg);color:var(--info-ink)}
+.st-D{background:#ffebe9;color:var(--del-ink)}
+.st-R{background:var(--warn-bg);color:var(--warn-ink)}
+
+.rail-foot{padding:10px 12px;border-top:1px solid var(--border);background:#eceef5;font-size:11.5px}
+.progress-bar{height:5px;background:#d8dce8;border-radius:999px;overflow:hidden;margin:6px 0 10px}
+.progress-bar i{display:block;height:100%;background:var(--accent);transition:width .18s}
+.rail-actions{display:flex;gap:6px;flex-wrap:wrap}
+
+.main{min-width:0;display:flex;flex-direction:column}
+.diff-container{padding:18px 22px 72px;max-width:1920px;width:100%;margin:0 auto}
+
+.banner-warn{
+  background:var(--warn-bg);border:1px solid #ecd282;border-left:4px solid var(--warn-border);
+  color:var(--warn-ink);padding:10px 14px;border-radius:6px;font-size:12.5px;margin-bottom:14px
+}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;margin-bottom:14px;overflow:hidden}
+.panel-head{
+  padding:10px 14px;background:var(--surface-alt);border-bottom:1px solid var(--border-soft);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap
+}
+.panel-body{padding:13px 14px}
+.meta-row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.meta-chip{
+  background:var(--surface);border:1px solid var(--border);border-radius:6px;
+  padding:4px 9px;font-size:12px;color:var(--muted)
+}
+.meta-chip b{color:var(--ink)}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.summary-grid h4{margin:0 0 6px;font-size:12.5px}
+.summary-grid ul{margin:0;padding-left:18px;font-size:12.5px}
+.summary-grid li{margin:4px 0}
+
+.toolbar{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  padding:9px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  position:sticky;top:calc(var(--top-h) + 6px);z-index:25;box-shadow:0 2px 8px #0000000a;margin-bottom:14px
+}
+.toolbar select,.toolbar input[type=search],.toolbar input[type=number]{
+  border:1px solid var(--border);border-radius:6px;background:var(--surface);padding:4px 8px;font-size:12px
+}
+.toolbar input[type=search]{width:190px}
+.toolbar label{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.grow{flex:1}
+.search-stat{font-size:11.5px;color:var(--muted);min-width:44px;text-align:center}
+
+.file-header{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin-bottom:10px
+}
+.file-title{margin:0;font-size:17px;line-height:1.35;word-break:break-all}
+.file-sub{font-size:12px;color:var(--muted);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.goal-box{
+  background:var(--accent-soft);border-left:3px solid var(--accent);
+  padding:9px 12px;border-radius:6px;font-size:12.5px;margin-bottom:12px
+}
+.notes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-bottom:12px}
+.note-card{
+  background:var(--surface);border:1px solid var(--border-soft);border-radius:6px;
+  padding:8px 10px;font-size:12px;display:flex;gap:8px;align-items:flex-start
+}
+.note-card button{margin-left:auto;flex-shrink:0}
+.details-block{border:1px solid var(--border-soft);border-radius:6px;background:var(--surface);padding:7px 11px;margin-bottom:10px;font-size:12px}
+.details-block summary{cursor:pointer;color:var(--muted);font-weight:500}
+.proof-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+.proof-table th,.proof-table td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border-soft)}
+.proof-table th{background:var(--surface-alt);color:var(--muted)}
+.mono-meta{font:11.5px/1.7 var(--mono);color:var(--muted);overflow-wrap:anywhere;margin-top:6px}
+
+.diff-frame{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface)}
+.diff-cols-head{
+  display:grid;grid-template-columns:1fr 1fr;background:#eef1f6;
+  border-bottom:1px solid var(--border);font-size:12px;font-weight:600
+}
+.diff-cols-head > div{padding:7px 12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.diff-cols-head > div:first-child{border-right:1px solid var(--border)}
+.diff-cols-head.unified{grid-template-columns:1fr}
+.diff-cols-head.unified > div:first-child{border-right:0}
+
+.hunk{border-bottom:1px solid var(--border)}
+.hunk:last-child{border-bottom:0}
+.hunk.focused{box-shadow:inset 3px 0 var(--accent)}
+.hunk-head{
+  padding:6px 12px;background:#f0f4fa;color:#475569;
+  font:12px/1.4 var(--mono);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  border-bottom:1px solid var(--border-soft)
+}
+.hunk-explain{
+  padding:8px 12px;background:#faf8ff;border-bottom:1px solid #e7e1f7;font-size:12.5px;color:#3b2f63
+}
+.hunk-explain .ex-impact{color:var(--muted);font-size:12px;margin-top:3px}
+.hunk-explain .ex-warn{color:var(--warn-ink);background:var(--warn-bg);padding:4px 8px;border-radius:4px;margin-top:5px;font-size:11.5px}
+
+.table-scroll{width:100%;overflow-x:auto}
+table.diff{border-collapse:collapse;font:12px/1.6 var(--mono);font-variant-ligatures:none;min-width:100%;width:max-content}
+table.diff.wrap{width:100%;table-layout:fixed}
+table.diff.split-tbl.wrap col.c-code{width:calc(50% - 68px)}
+table.diff col.c-ln{width:50px}
+table.diff col.c-sig{width:18px}
+table.diff td{padding:0;vertical-align:top;height:21px}
+table.diff td.ln{
+  width:50px;min-width:50px;text-align:right;padding:0 7px 0 4px;
+  color:#848d97;background:#f8f9fb;border-right:1px solid var(--border-soft);
+  user-select:none;font-size:11px;cursor:pointer;position:relative
+}
+table.diff td.ln:hover{background:#e8ecff;color:var(--accent-ink)}
+table.diff td.ln.disabled{cursor:default}
+table.diff td.ln.disabled:hover{background:#f8f9fb;color:#848d97}
+table.diff td.ln.del{background:var(--del-ln);color:#9f2c33}
+table.diff td.ln.add{background:var(--add-ln);color:#1f6f36}
+table.diff td.mid{border-left:1px solid var(--border)}
+table.diff td.sig{width:18px;min-width:18px;text-align:center;user-select:none;font-weight:700;font-size:11px;color:#848d97}
+table.diff td.sig.del{background:var(--del-bg);color:var(--del-ink)}
+table.diff td.sig.add{background:var(--add-bg);color:var(--add-ink)}
+table.diff td.code{padding:0 10px 0 4px;white-space:pre}
+table.diff.wrap td.code{white-space:pre-wrap;overflow-wrap:anywhere}
+table.diff td.del{background:var(--del-bg)}
+table.diff td.add{background:var(--add-bg)}
+table.diff td.blank{background:repeating-linear-gradient(135deg,#f8f9fb,#f8f9fb 4px,#f0f2f6 4px,#f0f2f6 5px)}
+table.diff mark{color:inherit;border-radius:2px;padding:0 1px}
+table.diff .del mark{background:var(--del-mark)}
+table.diff .add mark{background:var(--add-mark)}
+table.diff tr.jump-focus td{box-shadow:inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+table.diff td.code.search-hit{box-shadow:inset 3px 0 #d97706}
+table.diff td.code.search-current{background:#fef3c7 !important;box-shadow:inset 3px 0 #b45309}
+
+.gap-bar{
+  display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
+  padding:6px 10px;background:#f7f8fc;border-bottom:1px solid var(--border-soft);
+  font-size:11.5px;color:var(--muted)
+}
+
+.inline-comment-row td{background:#fcfcff;border-top:1px solid #e4e6f5;border-bottom:1px solid #e4e6f5;padding:8px 12px}
+.comment-box{max-width:760px}
+.comment-box textarea{
+  width:100%;min-height:60px;resize:vertical;border:1px solid var(--border);
+  border-radius:6px;padding:7px 9px;font-family:var(--sans);font-size:12.5px;background:#fff
+}
+.comment-actions{display:flex;gap:6px;align-items:center;margin-top:6px}
+.comment-display{
+  background:#fff;border:1px solid #dcdff5;border-left:3px solid var(--accent);
+  border-radius:6px;padding:7px 10px;font-family:var(--sans);font-size:12.5px;
+  display:flex;justify-content:space-between;gap:10px;align-items:flex-start
+}
+.hunk-note{padding:6px 12px;background:#fcfcfe;border-top:1px solid var(--border-soft);font-size:12px}
+.hunk-note summary{cursor:pointer;color:var(--muted)}
+.hunk-note textarea{width:100%;min-height:60px;margin-top:6px;padding:7px;border:1px solid var(--border);border-radius:6px;font-family:var(--sans)}
+
+/* Full Code + Guide Mode */
+.full-wrap{display:flex;flex-direction:column;height:100%;min-height:0}
+.full-head{padding:11px 16px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.full-toolbar{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  padding:8px 14px;background:var(--surface-alt);border-bottom:1px solid var(--border);flex-shrink:0
+}
+.full-toolbar input,.full-toolbar select{border:1px solid var(--border);border-radius:5px;padding:4px 7px;font-size:12px;background:#fff}
+.full-workspace{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) var(--guide-w);overflow:hidden}
+.full-workspace.guide-hidden{grid-template-columns:minmax(0,1fr)}
+.full-workspace.guide-hidden .guide-pane{display:none}
+.full-compare{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-width:0;min-height:0}
+.full-col{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--border)}
+.full-col-head{
+  padding:7px 12px;background:#eef1f6;border-bottom:1px solid var(--border);
+  font-size:12px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-shrink:0
+}
+.full-pane{flex:1;overflow:auto;background:#fff;position:relative}
+.full-lines{width:max-content;min-width:100%;font:12px/var(--row-h) var(--mono);font-variant-ligatures:none;tab-size:4;padding-bottom:18px}
+.f-row{height:var(--row-h);display:flex;white-space:pre;min-width:100%;padding-right:16px}
+.f-row .f-ln{
+  position:sticky;left:0;z-index:1;flex:0 0 50px;width:50px;text-align:right;padding-right:8px;
+  color:#848d97;background:#f8f9fb;border-right:1px solid var(--border-soft);margin-right:10px;
+  user-select:none;cursor:pointer;font-size:11px
+}
+.f-row.add{background:var(--add-bg)}
+.f-row.add .f-ln{background:var(--add-ln);color:#1f6f36}
+.f-row.del{background:var(--del-bg)}
+.f-row.del .f-ln{background:var(--del-ln);color:#9f2c33}
+.f-row.gap{background:repeating-linear-gradient(135deg,#f6f7fb,#f6f7fb 4px,#eceef5 4px,#eceef5 5px)}
+.f-row.chapter-hit .f-ln{border-left:3px solid var(--accent)}
+.f-row.focus{background:#fef3c7 !important;box-shadow:inset 3px 0 #d97706}
+.f-row.hit{background:#fef9c3}
+.f-row mark{color:inherit;border-radius:2px}
+.f-row.del mark{background:var(--del-mark)}
+.f-row.add mark{background:var(--add-mark)}
+
+/* Synchronized wrap table for Full Mode when wrap is ON (guarantees equal row heights) */
+.full-wrap-container{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.full-wrap-scroll{flex:1;overflow:auto;background:#fff}
+table.full-wrap-tbl{width:100%;table-layout:fixed;border-collapse:collapse;font:12px/1.6 var(--mono);font-variant-ligatures:none;tab-size:4}
+table.full-wrap-tbl col.fw-ln{width:50px}
+table.full-wrap-tbl col.fw-code{width:calc(50% - 50px)}
+table.full-wrap-tbl td{vertical-align:top;padding:0}
+table.full-wrap-tbl td.fw-ln{text-align:right;padding:0 7px 0 4px;color:#848d97;background:#f8f9fb;border-right:1px solid var(--border-soft);user-select:none;cursor:pointer;font-size:11px}
+table.full-wrap-tbl td.fw-mid{border-left:1px solid var(--border)}
+table.full-wrap-tbl td.fw-code{padding:0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+table.full-wrap-tbl td.del{background:var(--del-bg)}
+table.full-wrap-tbl td.fw-ln.del{background:var(--del-ln);color:#9f2c33}
+table.full-wrap-tbl td.add{background:var(--add-bg)}
+table.full-wrap-tbl td.fw-ln.add{background:var(--add-ln);color:#1f6f36}
+table.full-wrap-tbl td.gap{background:repeating-linear-gradient(135deg,#f6f7fb,#f6f7fb 4px,#eceef5 4px,#eceef5 5px)}
+table.full-wrap-tbl tr.chapter-hit td.fw-rln{border-left:3px solid var(--accent)}
+table.full-wrap-tbl tr.focus td{background:#fef3c7 !important}
+table.full-wrap-tbl td.hit{background:#fef9c3}
+table.full-wrap-tbl mark{color:inherit;border-radius:2px}
+table.full-wrap-tbl td.del mark{background:var(--del-mark)}
+table.full-wrap-tbl td.add mark{background:var(--add-mark)}
+
+.guide-pane{background:#fff;border-left:1px solid var(--border);overflow:auto;padding:15px}
+.guide-eyebrow{font-size:10.5px;font-weight:700;letter-spacing:.8px;color:var(--accent-ink);text-transform:uppercase}
+.guide-title{font-size:15.5px;margin:5px 0 4px}
+.guide-sec{margin-top:12px;font-size:12.5px;line-height:1.7}
+.guide-sec h4{margin:0 0 4px;font-size:11.5px;color:var(--muted)}
+.chapter-btn{
+  width:100%;border:0;background:transparent;text-align:left;padding:6px 8px;border-radius:5px;
+  font-size:12px;display:flex;gap:8px;align-items:baseline
+}
+.chapter-btn:hover{background:#f3f4f8}
+.chapter-btn.active{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.guide-hunk-item{
+  border:1px solid var(--border-soft);border-radius:6px;padding:8px 10px;margin-top:8px;font-size:12px
+}
+
+/* Syntax Highlighting */
+.tok-comment{color:#6e7781;font-style:italic}
+.tok-string{color:#0a3069}
+.tok-keyword{color:#8250df;font-weight:550}
+.tok-number{color:#0550ae}
+.tok-decorator{color:#953800}
+
+.empty-box{padding:36px 20px;text-align:center;color:var(--muted);font-size:13px}
+.footer-meta{margin-top:18px;font-size:11.5px;color:var(--muted)}
+.toast{
+  position:fixed;right:20px;bottom:20px;background:#1b1f32;color:#fff;
+  padding:9px 14px;border-radius:7px;font-size:12.5px;z-index:60;box-shadow:0 4px 16px #0004
+}
+.hidden{display:none !important}
+.modal-bg{
+  position:fixed;inset:0;background:#0f172a80;z-index:70;display:flex;align-items:center;justify-content:center;padding:18px
+}
+.modal-card{
+  background:#fff;border-radius:10px;max-width:680px;width:100%;max-height:85vh;overflow:auto;
+  padding:20px 22px;box-shadow:0 16px 48px #0004
+}
+.modal-card h3{margin:0 0 10px;font-size:16px}
+.kbd{display:inline-block;padding:1px 6px;border:1px solid var(--border);border-radius:4px;background:var(--surface-alt);font:11px var(--mono)}
+
+@media(max-width:1024px){
+  :root{--rail-w:220px;--guide-w:280px}
+  .brand-title{max-width:26vw}
+}
+@media(max-width:820px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .rail{position:fixed;left:0;top:var(--top-h);bottom:0;width:276px;z-index:35;box-shadow:4px 0 20px #0003}
+  .shell.rail-hidden .rail{display:none}
+  .diff-container{padding:12px 10px 56px}
+  .full-workspace{grid-template-columns:minmax(0,1fr)}
+  .guide-pane{position:fixed;right:0;top:var(--top-h);bottom:0;width:300px;z-index:35;box-shadow:-4px 0 20px #0003}
+}
+@media print{
+  .topbar,.rail,.toolbar,.btn,.gap-bar,.hunk-note,.inline-comment-row,.footer-meta{display:none !important}
+  .shell{display:block !important}
+  .diff-container{padding:0 !important}
+  table.diff{width:100% !important;table-layout:fixed !important}
+  table.diff td.code{white-space:pre-wrap !important;overflow-wrap:anywhere !important}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="top-left">
+    <button class="btn ghost" id="toggleRailBtn" title="收起/展开文件栏" style="color:#e5e7eb">☰</button>
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span class="brand-title" id="brandTitle">Code Diff Review</span>
+    </div>
+    <span class="pill" id="redactPill"></span>
+  </div>
+  <div class="top-right">
+    <div class="mode-tabs" role="tablist" aria-label="视图模式">
+      <button id="tabDiff" class="active" role="tab" aria-selected="true">集中 Diff</button>
+      <button id="tabFull" role="tab" aria-selected="false">全量代码 + 导读</button>
+    </div>
+    <a id="docLink" class="hidden" target="_blank" rel="noopener noreferrer">关联文档 ↗</a>
+    <button class="btn ghost" id="helpBtn" title="快捷键 (?)" style="color:#e5e7eb">?</button>
+  </div>
+</header>
+
+<div class="shell" id="shell">
+  <aside class="rail" id="rail">
+    <div class="rail-head">
+      <input class="rail-search" id="fileFilter" type="search" placeholder="筛选文件…" aria-label="筛选文件">
+      <div class="filter-row" id="statusFilters"></div>
+    </div>
+    <div class="file-tree" id="fileTree"></div>
+    <div class="rail-foot">
+      <div id="progressText">0 / 0 文件已审阅</div>
+      <div class="progress-bar"><i id="progressFill" style="width:0%"></i></div>
+      <div class="rail-actions">
+        <button class="btn sm" id="exportMdBtn">导出 Markdown</button>
+        <button class="btn sm" id="exportJsonBtn">导出 JSON</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main" id="mainArea">
+    <!-- MODE 1: DIFF VIEW -->
+    <div class="diff-container" id="diffModeView">
+      <div id="strictBanner" class="banner-warn hidden">
+        <b>已脱敏审阅视图</b>：代码或路径已触发脱敏（或 `--diff-only` 裁剪），仅用于人工阅读与评审，<b>不可直接用于 git apply</b>。
+      </div>
+      <div id="metaRow" class="meta-row"></div>
+      <section class="panel hidden" id="summaryPanel">
+        <div class="panel-head">
+          <strong style="font-size:13px">改动总览与验证状态</strong>
+          <span class="pill accent" id="verifyBadge"></span>
+        </div>
+        <div class="panel-body">
+          <div id="baselineNoteBox" class="hidden" style="font-size:12px;color:var(--muted);margin-bottom:10px"></div>
+          <div class="summary-grid" id="summaryGrid"></div>
+        </div>
+      </section>
+
+      <div class="toolbar">
+        <select id="diffViewSelect" aria-label="差异模式">
+          <option value="raw">原始行 Diff</option>
+          <option value="ignoreWs">忽略空白变化</option>
+          <option value="logic">Python AST 逻辑视图</option>
+        </select>
+        <select id="layoutSelect" aria-label="布局模式">
+          <option value="split">双栏对比</option>
+          <option value="unified">单栏 Unified</option>
+        </select>
+        <label><input type="checkbox" id="showExplainToggle" checked> 显示讲解</label>
+        <label><input type="checkbox" id="wrapToggle" checked> 自动换行</label>
+        <label><input type="checkbox" id="expandAllToggle"> 全部上下文</label>
+        <span class="grow"></span>
+        <button class="btn sm" id="prevHunkBtn" title="上一个改动块 (k)">↑ 上一块</button>
+        <button class="btn sm" id="nextHunkBtn" title="下一个改动块 (j)">↓ 下一块</button>
+        <input id="globalSearch" type="search" placeholder="跨文件搜索源码…" aria-label="跨文件搜索源码">
+        <button class="btn sm" id="searchPrevBtn" title="上一处">↑</button>
+        <button class="btn sm" id="searchNextBtn" title="下一处">↓</button>
+        <span class="search-stat" id="searchStat">0</span>
+        <button class="btn sm" id="downloadFileDiffBtn">下载 .diff</button>
+      </div>
+
+      <div id="fileDiffMount"></div>
+      <footer class="footer-meta" id="footerMeta"></footer>
+    </div>
+
+    <!-- MODE 2: FULL CODE + GUIDE VIEW -->
+    <div class="full-wrap hidden" id="fullModeView">
+      <div class="full-head" id="fullHead"></div>
+      <div class="full-toolbar">
+        <input id="fullSearch" type="search" placeholder="搜索两侧完整代码…" aria-label="搜索完整代码" style="width:185px">
+        <button class="btn sm" id="fullSearchPrev">↑</button>
+        <button class="btn sm" id="fullSearchNext">↓</button>
+        <span class="search-stat" id="fullSearchStat">0</span>
+        <span class="grow"></span>
+        <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px">
+          <input type="checkbox" id="fullWrapToggle"> 自动换行（同步行高）
+        </label>
+        <select id="jumpSide" aria-label="跳转侧">
+          <option value="right">新版 (右)</option>
+          <option value="left">旧版 (左)</option>
+        </select>
+        <input id="jumpLineInput" type="number" min="1" placeholder="行号" style="width:74px" aria-label="行号">
+        <button class="btn sm" id="jumpLineBtn">跳转</button>
+        <button class="btn sm" id="downloadSourceBtn">下载该侧源码</button>
+        <button class="btn sm" id="toggleGuideBtn">收起导读</button>
+      </div>
+      <div class="full-workspace" id="fullWorkspace">
+        <div class="full-compare" id="fullSplitPanes">
+          <div class="full-col">
+            <div class="full-col-head"><span id="fullLeftHead"></span><a id="fullLeftUrl" class="hidden" target="_blank" rel="noopener noreferrer">源链接 ↗</a></div>
+            <div class="full-pane" id="fullLeftPane"><div class="full-lines" id="fullLeftCode"></div></div>
+          </div>
+          <div class="full-col" style="border-right:0">
+            <div class="full-col-head"><span id="fullRightHead"></span><a id="fullRightUrl" class="hidden" target="_blank" rel="noopener noreferrer">源链接 ↗</a></div>
+            <div class="full-pane" id="fullRightPane"><div class="full-lines" id="fullRightCode"></div></div>
+          </div>
+        </div>
+        <div class="full-wrap-container hidden" id="fullWrappedPane">
+          <div class="diff-cols-head"><div id="fullWrapLeftHead"></div><div id="fullWrapRightHead"></div></div>
+          <div class="full-wrap-scroll" id="fullWrapScroll"><table class="full-wrap-tbl"><colgroup><col class="fw-ln"><col class="fw-code"><col class="fw-ln"><col class="fw-code"></colgroup><tbody id="fullWrapTbody"></tbody></table></div>
+        </div>
+        <aside class="guide-pane" id="guidePane"></aside>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-bg hidden" id="helpModal" role="dialog" aria-modal="true" aria-label="快捷键说明">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3>快捷键与使用说明</h3>
+      <button class="btn sm" id="closeHelpBtn">关闭 ×</button>
+    </div>
+    <table class="proof-table">
+      <thead><tr><th>按键</th><th>功能</th></tr></thead>
+      <tbody>
+        <tr><td><span class="kbd">j</span> / <span class="kbd">k</span></td><td>跳转到下一个 / 上一个改动块（Hunk）</td></tr>
+        <tr><td><span class="kbd">]</span> / <span class="kbd">[</span></td><td>切换到下一个 / 上一个文件</td></tr>
+        <tr><td><span class="kbd">/</span></td><td>聚焦源码搜索框</td></tr>
+        <tr><td><span class="kbd">e</span></td><td>显示 / 隐藏 AI 讲解（在纯 Diff 与讲解模式间切换）</td></tr>
+        <tr><td><span class="kbd">m</span></td><td>切换「集中 Diff」与「全量代码 + 导读」</td></tr>
+        <tr><td><span class="kbd">v</span></td><td>切换「双栏对比」与「单栏 Unified」</td></tr>
+        <tr><td><span class="kbd">r</span></td><td>标记 / 取消当前文件“已审阅”</td></tr>
+        <tr><td>点击代码行号</td><td>在该行下方添加或编辑行级 Review 批注（原始/忽略空白视图）</td></tr>
+      </tbody>
+    </table>
+    <p style="font-size:12px;color:var(--muted);margin-top:12px">
+      本页完全离线自包含（采用 SHA-256 脚本 CSP 白名单，零外部请求）。勾选与批注保存在当前浏览器 localStorage；如需分享，请使用「导出 Markdown」或「导出 JSON」。
+    </p>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast" role="status"></div>
+<script type="application/json" id="review-snapshot">__SNAPSHOT__</script>
+<script>
+'use strict';
+const D = JSON.parse(document.getElementById('review-snapshot').textContent);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => (typeof u === 'string' && /^https?:\/\//i.test(u.trim())) ? u.trim() : '';
+
+const storageKey = 'cdr-v2-' + D.files.map(f => (f.rightHash || f.leftHash || f.id).slice(0, 8)).join('-').slice(0, 80);
+let saved = { reviewed: {}, hunkNotes: {}, lineNotes: {} };
+try {
+  const parsed = JSON.parse(localStorage.getItem(storageKey) || 'null');
+  if (parsed && typeof parsed === 'object') {
+    saved = {
+      reviewed: parsed.reviewed || {},
+      hunkNotes: parsed.hunkNotes || {},
+      lineNotes: parsed.lineNotes || {},
+    };
+  }
+} catch (_) {}
+
+function persist() {
+  try { localStorage.setItem(storageKey, JSON.stringify(saved)); }
+  catch (_) { toast('本地存储不可用，请使用“导出 Markdown/JSON”保存评审意见'); }
+}
+
+/* Nested storage helpers (immune to '|' or special chars in file paths) */
+function getLineNote(fileId, side, line) {
+  return (saved.lineNotes[fileId] && saved.lineNotes[fileId][`${side}:${line}`]) || '';
+}
+function setLineNote(fileId, side, line, text) {
+  if (!saved.lineNotes[fileId]) saved.lineNotes[fileId] = {};
+  const key = `${side}:${line}`;
+  if (text) saved.lineNotes[fileId][key] = text;
+  else delete saved.lineNotes[fileId][key];
+  if (!Object.keys(saved.lineNotes[fileId]).length) delete saved.lineNotes[fileId];
+}
+function getHunkNote(fileId, viewMode, hunkId) {
+  return (saved.hunkNotes[fileId] && saved.hunkNotes[fileId][`${viewMode}:${hunkId}`]) || '';
+}
+function setHunkNote(fileId, viewMode, hunkId, text) {
+  if (!saved.hunkNotes[fileId]) saved.hunkNotes[fileId] = {};
+  const key = `${viewMode}:${hunkId}`;
+  if (text) saved.hunkNotes[fileId][key] = text;
+  else delete saved.hunkNotes[fileId][key];
+  if (!Object.keys(saved.hunkNotes[fileId]).length) delete saved.hunkNotes[fileId];
+}
+function countFileNotes(fileId) {
+  const ln = saved.lineNotes[fileId] ? Object.keys(saved.lineNotes[fileId]).length : 0;
+  const hk = saved.hunkNotes[fileId] ? Object.keys(saved.hunkNotes[fileId]).length : 0;
+  return ln + hk;
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+}
+
+const state = {
+  mode: 'diff',
+  selectedId: D.files.length ? D.files[0].id : null,
+  statusFilter: 'ALL',
+  fileQuery: '',
+  diffView: 'raw',
+  layout: 'split',
+  showExplain: true,
+  wrap: true,
+  fullWrap: false,
+  expandAll: false,
+  expandedGaps: {},
+  openComment: null, // { fileId, side, line }
+  activeHunkIdx: -1,
+  searchHits: [],
+  searchIdx: -1,
+  fullSearchHits: [],
+  fullSearchIdx: -1,
+  fullChapterIdx: 0,
+  syncingScroll: false,
+};
+
+function activeFile() {
+  return D.files.find(f => f.id === state.selectedId) || D.files[0] || null;
+}
+
+function getActiveView(file) {
+  if (!file || !file.views) return { hunks: [], stats: { added: 0, removed: 0 } };
+  if (state.diffView === 'logic' && file.views.logic) return file.views.logic;
+  if (state.diffView === 'ignoreWs' && file.views.ignoreWs) return file.views.ignoreWs;
+  return file.views.raw || { hunks: [], stats: { added: 0, removed: 0 } };
+}
+
+function getSourceLines(file, side, viewMode) {
+  if (!file) return [];
+  if (viewMode === 'logic' && file.views && file.views.logic && file.views.logic[side]) {
+    return file.views.logic[side];
+  }
+  return (file.source && file.source[side]) || [];
+}
+
+/* ---------- Lightweight Multi-Language Stateful Syntax Highlighter ---------- */
+const LANG_KEYWORDS = {
+  py: new Set('and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield'.split(' ')),
+  sql: new Set('select from where and or as with join left right inner outer full cross on case when then else end group by having order asc desc limit offset union all distinct insert into overwrite table values update set delete create alter drop view partition between in not is null like exists cast over row_number rank dense_rank sum avg min max count coalesce'.split(' ')),
+  js: new Set('async await break case catch class const continue debugger default delete do else export extends false finally for from function if import in instanceof let new null of return static super switch this throw true try typeof undefined var void while with yield interface type enum implements private public protected readonly'.split(' ')),
+  go: new Set('break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var true false nil iota'.split(' ')),
+  rust: new Set('as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while'.split(' ')),
+  cstyle: new Set('abstract boolean break byte case catch char class const continue default do double else enum extends final finally float for if implements import instanceof int interface long native new null package private protected public return short static strictfp super switch synchronized this throw throws transient true try void volatile while struct typedef sizeof auto namespace template typename virtual override'.split(' ')),
+  sh: new Set('if then else elif fi for while do done case esac in function select local export readonly return exit true false'.split(' ')),
+};
+
+function langGroup(ext) {
+  const e = (ext || '').toLowerCase();
+  if (e === 'py') return 'py';
+  if (e === 'sql') return 'sql';
+  if (['js','jsx','ts','tsx','mjs','cjs'].includes(e)) return 'js';
+  if (e === 'go') return 'go';
+  if (e === 'rs') return 'rust';
+  if (['java','kt','c','h','cpp','hpp','cc','cs','swift'].includes(e)) return 'cstyle';
+  if (['sh','bash','zsh'].includes(e)) return 'sh';
+  if (['json','yml','yaml','toml'].includes(e)) return 'config';
+  return 'plain';
+}
+
+const tokenCache = new Map();
+
+function findUnescapedDelim(text, startIdx, delim) {
+  let i = startIdx;
+  while (i < text.length) {
+    if (text[i] === '\\') { i += 2; continue; }
+    if (text.startsWith(delim, i)) return i;
+    i++;
+  }
+  return -1;
+}
+
+function canStartJsRegex(text, slashIdx) {
+  let k = slashIdx - 1;
+  while (k >= 0 && /\s/.test(text[k])) k--;
+  if (k < 0) return true;
+  if ('([,=:;!&|?{}+-*~^%'.includes(text[k])) return true;
+  let wEnd = k + 1;
+  while (k >= 0 && /[A-Za-z0-9_$]/.test(text[k])) k--;
+  const prevWord = text.slice(k + 1, wEnd);
+  return ['return', 'case', 'throw', 'in', 'of', 'typeof', 'void', 'delete', 'new'].includes(prevWord);
+}
+
+function tokenizeFile(lines, ext, cacheKey) {
+  if (tokenCache.has(cacheKey)) return tokenCache.get(cacheKey);
+  const lang = langGroup(ext);
+  const kws = LANG_KEYWORDS[lang] || null;
+  const isSql = lang === 'sql';
+  const hasHashComment = ['py', 'sh', 'config'].includes(lang);
+  const hasSlashComment = ['js', 'go', 'rust', 'cstyle'].includes(lang);
+  const hasBlockComment = ['js', 'go', 'rust', 'cstyle', 'sql'].includes(lang);
+  const hasTripleQuote = lang === 'py';
+
+  let blockState = null; // '/*' | '"""' | "'''" | '`'
+  const out = new Array(lines.length);
+
+  for (let li = 0; li < lines.length; li++) {
+    const text = lines[li] || '';
+    const spans = [];
+    let i = 0;
+    const n = text.length;
+
+    while (i < n) {
+      if (blockState === '/*') {
+        const end = text.indexOf('*/', i);
+        if (end < 0) { spans.push([i, n, 'comment']); i = n; }
+        else { spans.push([i, end + 2, 'comment']); i = end + 2; blockState = null; }
+        continue;
+      }
+      if (blockState === '"""' || blockState === "'''") {
+        const end = findUnescapedDelim(text, i, blockState);
+        if (end < 0) { spans.push([i, n, 'string']); i = n; }
+        else { spans.push([i, end + 3, 'string']); i = end + 3; blockState = null; }
+        continue;
+      }
+      if (blockState === '`') {
+        const end = findUnescapedDelim(text, i, '`');
+        if (end < 0) { spans.push([i, n, 'string']); i = n; }
+        else { spans.push([i, end + 1, 'string']); i = end + 1; blockState = null; }
+        continue;
+      }
+
+      const ch = text[i];
+      const next = text[i + 1] || '';
+
+      if (hasBlockComment && ch === '/' && next === '*') {
+        const end = text.indexOf('*/', i + 2);
+        if (end < 0) { spans.push([i, n, 'comment']); blockState = '/*'; i = n; }
+        else { spans.push([i, end + 2, 'comment']); i = end + 2; }
+        continue;
+      }
+      if ((hasSlashComment && ch === '/' && next === '/') || (isSql && ch === '-' && next === '-') || (hasHashComment && ch === '#')) {
+        spans.push([i, n, 'comment']);
+        break;
+      }
+      // JS regex literal: avoid treating `/foo/*/` as a block comment start.
+      if (lang === 'js' && ch === '/' && next && next !== '/' && next !== '*' && canStartJsRegex(text, i)) {
+        let j = i + 1, inClass = false, closed = false;
+        while (j < n) {
+          if (text[j] === '\\') { j += 2; continue; }
+          if (text[j] === '[') inClass = true;
+          else if (text[j] === ']') inClass = false;
+          else if (text[j] === '/' && !inClass) { j++; while (j < n && /[a-z]/i.test(text[j])) j++; closed = true; break; }
+          j++;
+        }
+        if (closed) { spans.push([i, j, 'string']); i = j; continue; }
+      }
+      if (hasTripleQuote && (text.startsWith('"""', i) || text.startsWith("'''", i))) {
+        const delim = text.slice(i, i + 3);
+        const end = findUnescapedDelim(text, i + 3, delim);
+        if (end < 0) { spans.push([i, n, 'string']); blockState = delim; i = n; }
+        else { spans.push([i, end + 3, 'string']); i = end + 3; }
+        continue;
+      }
+      if (lang === 'js' && ch === '`') {
+        const end = findUnescapedDelim(text, i + 1, '`');
+        if (end < 0) { spans.push([i, n, 'string']); blockState = '`'; i = n; }
+        else { spans.push([i, end + 1, 'string']); i = end + 1; }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        let j = i + 1;
+        while (j < n) {
+          if (text[j] === '\\') { j += 2; continue; }
+          if (text[j] === ch) { j++; break; }
+          j++;
+        }
+        spans.push([i, j, 'string']);
+        i = j;
+        continue;
+      }
+      if (lang === 'py' && ch === '@' && (i === 0 || /^\s+$/.test(text.slice(0, i)))) {
+        let j = i + 1;
+        while (j < n && /[\w.]/.test(text[j])) j++;
+        spans.push([i, j, 'decorator']);
+        i = j;
+        continue;
+      }
+      if (/\d/.test(ch) && (i === 0 || !/[A-Za-z0-9_]/.test(text[i - 1]))) {
+        let j = i + 1;
+        while (j < n && /[0-9a-fA-FxX._]/.test(text[j])) j++;
+        spans.push([i, j, 'number']);
+        i = j;
+        continue;
+      }
+      if (/[A-Za-z_]/.test(ch)) {
+        let j = i + 1;
+        while (j < n && /[A-Za-z0-9_]/.test(text[j])) j++;
+        const word = text.slice(i, j);
+        const probe = isSql ? word.toLowerCase() : word;
+        if (kws && kws.has(probe)) spans.push([i, j, 'keyword']);
+        i = j;
+        continue;
+      }
+      i++;
+    }
+    out[li] = spans;
+  }
+
+  tokenCache.set(cacheKey, out);
+  return out;
+}
+
+function renderCodeLine(text, syntaxSpans, markRanges) {
+  if (!text) return '';
+  if ((!syntaxSpans || !syntaxSpans.length) && (!markRanges || !markRanges.length)) return esc(text);
+
+  const points = new Set([0, text.length]);
+  if (syntaxSpans) for (const [s, e] of syntaxSpans) { points.add(s); points.add(e); }
+  if (markRanges) for (const [s, e] of markRanges) { points.add(Math.max(0, Math.min(text.length, s))); points.add(Math.max(0, Math.min(text.length, e))); }
+  const sorted = Array.from(points).sort((a, b) => a - b);
+
+  let si = 0, mi = 0, html = '';
+  for (let p = 0; p < sorted.length - 1; p++) {
+    const a = sorted[p], b = sorted[p + 1];
+    if (a >= b) continue;
+    while (syntaxSpans && si < syntaxSpans.length && syntaxSpans[si][1] <= a) si++;
+    while (markRanges && mi < markRanges.length && markRanges[mi][1] <= a) mi++;
+    const cls = (syntaxSpans && si < syntaxSpans.length && syntaxSpans[si][0] <= a && syntaxSpans[si][1] >= b) ? syntaxSpans[si][2] : '';
+    const marked = Boolean(markRanges && mi < markRanges.length && markRanges[mi][0] <= a && markRanges[mi][1] >= b);
+    let chunk = esc(text.slice(a, b));
+    if (cls) chunk = `<span class="tok-${esc(cls)}">${chunk}</span>`;
+    if (marked) chunk = `<mark>${chunk}</mark>`;
+    html += chunk;
+  }
+  return html;
+}
+
+/* ---------- Sidebar File Tree & Filters ---------- */
+function filteredFiles() {
+  const q = state.fileQuery.trim().toLowerCase();
+  return D.files.filter(f => {
+    if (state.statusFilter === 'UNREVIEWED' && saved.reviewed[f.id]) return false;
+    if (['A', 'M', 'D', 'R'].includes(state.statusFilter) && f.status !== state.statusFilter) return false;
+    if (q && !f.path.toLowerCase().includes(q) && !(f.title || '').toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function renderFilters() {
+  const counts = { ALL: D.files.length, UNREVIEWED: 0, A: 0, M: 0, D: 0, R: 0 };
+  for (const f of D.files) {
+    if (!saved.reviewed[f.id]) counts.UNREVIEWED++;
+    if (counts[f.status] !== undefined) counts[f.status]++;
+  }
+  const defs = [
+    ['ALL', `全部 ${counts.ALL}`],
+    ['UNREVIEWED', `未审 ${counts.UNREVIEWED}`],
+    ['M', `M ${counts.M}`],
+    ['A', `A ${counts.A}`],
+    ['D', `D ${counts.D}`],
+    ['R', `R ${counts.R}`],
+  ].filter(([k]) => k === 'ALL' || k === 'UNREVIEWED' || counts[k] > 0);
+
+  $('statusFilters').innerHTML = defs.map(([k, label]) =>
+    `<button class="filter-chip ${state.statusFilter === k ? 'active' : ''}" data-filter="${esc(k)}">${esc(label)}</button>`
+  ).join('');
+}
+
+function buildTreeStructure(files) {
+  const root = { dirs: new Map(), files: [] };
+  for (const f of files) {
+    const parts = f.path.split('/');
+    let cur = root;
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (!cur.dirs.has(parts[i])) cur.dirs.set(parts[i], { dirs: new Map(), files: [] });
+      cur = cur.dirs.get(parts[i]);
+    }
+    cur.files.push({ file: f, leaf: parts[parts.length - 1] });
+  }
+  return root;
+}
+
+function renderTreeNode(node) {
+  let html = '';
+  for (const [dirName, child] of node.dirs.entries()) {
+    html += `<details class="tree-dir" open><summary>${esc(dirName)}</summary><div class="tree-children">${renderTreeNode(child)}</div></details>`;
+  }
+  for (const { file, leaf } of node.files) {
+    const stats = (file.views && file.views.raw && file.views.raw.stats) || { added: 0, removed: 0 };
+    const isRev = Boolean(saved.reviewed[file.id]);
+    const isAct = file.id === state.selectedId;
+    const noteCount = countFileNotes(file.id);
+    const stSafe = ['A', 'M', 'D', 'R'].includes(file.status) ? file.status : 'M';
+    html += `<button class="file-item ${isAct ? 'active' : ''} ${isRev ? 'reviewed' : ''}" data-file-id="${esc(file.id)}" title="${esc(file.path)}">
+      <span class="rev-dot">${isRev ? '✓' : '○'}</span>
+      <span class="f-meta">
+        <span class="f-name">${esc(leaf)}</span>
+        <span class="f-sub">
+          <span class="st-tag st-${stSafe}">${esc(file.status)}</span>
+          ${file.isBinary ? '<span>BIN</span>' : `<span style="color:var(--add-ink)">+${Number(stats.added) || 0}</span><span style="color:var(--del-ink)">-${Number(stats.removed) || 0}</span>`}
+          ${noteCount ? `<span title="已写批注">💬${noteCount}</span>` : ''}
+        </span>
+      </span>
+    </button>`;
+  }
+  return html;
+}
+
+function renderSidebar() {
+  renderFilters();
+  const list = filteredFiles();
+  if (!list.length) {
+    $('fileTree').innerHTML = '<div class="empty-box" style="padding:20px 8px">无匹配文件</div>';
+  } else {
+    $('fileTree').innerHTML = renderTreeNode(buildTreeStructure(list));
+  }
+  const done = D.files.filter(f => saved.reviewed[f.id]).length;
+  const total = D.files.length;
+  $('progressText').textContent = `${done} / ${total} 文件已审阅`;
+  $('progressFill').style.width = total ? `${Math.round((done / total) * 100)}%` : '0%';
+}
+
+/* ---------- Top Metadata & Summary ---------- */
+function renderHeaderAndSummary() {
+  const m = D.meta || {};
+  $('brandTitle').textContent = m.title || 'Code Diff Review';
+
+  const red = m.redaction || { mode: 'none', totalHits: 0 };
+  const pill = $('redactPill');
+  const hits = Number(red.totalHits) || 0;
+  if (red.mode === 'strict') {
+    pill.className = 'pill dark-amber';
+    pill.textContent = `strict 脱敏 (${hits} 处)`;
+  } else if (red.mode === 'secrets') {
+    pill.className = 'pill dark-green';
+    pill.textContent = hits ? `密钥已脱敏 (${hits})` : '密钥防护已检';
+  } else {
+    pill.className = 'pill dark-amber';
+    pill.textContent = '原始未脱敏';
+  }
+
+  if (m.patchApplicable === false || red.mode === 'strict' || m.diffOnly) {
+    $('strictBanner').classList.remove('hidden');
+  }
+
+  const docHref = safeUrl(m.docUrl);
+  if (docHref) {
+    $('docLink').href = docHref;
+    $('docLink').classList.remove('hidden');
+  }
+
+  const chips = [];
+  if (m.leftRef || m.rightRef) chips.push(`<span>对比：<b>${esc(m.leftRef || '旧版')}</b> → <b>${esc(m.rightRef || '新版')}</b></span>`);
+  if (m.leftCommit || m.rightCommit) chips.push(`<span>版本：<b>${esc(m.leftCommit || '-')}</b> → <b>${esc(m.rightCommit || '-')}</b></span>`);
+  if (m.stats) chips.push(`<span><b>${Number(m.stats.files) || 0}</b> 文件 · <b style="color:var(--add-ink)">+${Number(m.stats.added) || 0}</b> <b style="color:var(--del-ink)">-${Number(m.stats.removed) || 0}</b></span>`);
+  if (m.untrackedCount) chips.push(`<span>含 <b>${Number(m.untrackedCount)}</b> 未跟踪文件</span>`);
+  if (m.diffOnly) chips.push(`<span><b>仅差异上下文</b></span>`);
+  if (Array.isArray(m.badges)) for (const b of m.badges) chips.push(`<span>${esc(b)}</span>`);
+  $('metaRow').innerHTML = chips.map(c => `<div class="meta-chip">${c}</div>`).join('');
+
+  const s = D.summary || {};
+  const hasSummary = (s.retained && s.retained.length) || (s.changed && s.changed.length) || (s.risks && s.risks.length) || m.verificationStatus || m.baselineNote;
+  if (hasSummary) {
+    $('summaryPanel').classList.remove('hidden');
+    $('verifyBadge').textContent = m.verificationStatus || '代码审阅快照';
+    if (m.baselineNote) {
+      $('baselineNoteBox').textContent = m.baselineNote;
+      $('baselineNoteBox').classList.remove('hidden');
+    }
+    const cols = [];
+    if (s.retained && s.retained.length) cols.push(`<div><h4>保留不变</h4><ul>${s.retained.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`);
+    if (s.changed && s.changed.length) cols.push(`<div><h4>核心改动</h4><ul>${s.changed.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`);
+    if (s.risks && s.risks.length) cols.push(`<div><h4>风险与待确认</h4><ul>${s.risks.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`);
+    $('summaryGrid').innerHTML = cols.join('') || `<div style="font-size:12.5px;color:var(--muted)">${esc(m.subtitle || '请逐文件审阅下方改动细节。')}</div>`;
+  }
+
+  $('footerMeta').textContent = `生成时间 ${m.generatedAt || '-'} · 脱敏模式 ${red.mode} · 完全离线本地打开（无外部网络请求）。`;
+}
+
+/* ---------- Diff View Rendering ---------- */
+function renderInlineCommentRow(fileId, side, line, colSpan, labelText) {
+  const existing = getLineNote(fileId, side, line);
+  const isOpen = Boolean(
+    state.openComment &&
+    state.openComment.fileId === fileId &&
+    state.openComment.side === side &&
+    state.openComment.line === line
+  );
+  if (!existing && !isOpen) return '';
+  if (isOpen) {
+    return `<tr class="inline-comment-row"><td colspan="${colSpan}"><div class="comment-box">
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:4px">批注位置：${esc(labelText)}</div>
+      <textarea data-line-input="1" placeholder="输入这条代码的审阅意见…">${esc(existing)}</textarea>
+      <div class="comment-actions">
+        <button class="btn primary sm" data-save-side="${esc(side)}" data-save-line="${Number(line)}">保存批注</button>
+        <button class="btn sm" data-cancel-line="1">收起</button>
+        ${existing ? `<button class="btn sm" data-del-side="${esc(side)}" data-del-line="${Number(line)}" style="color:var(--del-ink)">删除</button>` : ''}
+      </div>
+    </div></td></tr>`;
+  }
+  return `<tr class="inline-comment-row"><td colspan="${colSpan}"><div class="comment-display">
+    <div><span class="pill accent" style="margin-right:6px">${esc(labelText)}</span>${esc(existing)}</div>
+    <button class="btn sm" data-edit-side="${esc(side)}" data-edit-line="${Number(line)}">编辑</button>
+  </div></td></tr>`;
+}
+
+function renderSplitRow(file, row, leftSrc, rightSrc, leftToks, rightToks, allowLineComment) {
+  const lNo = row.leftLine;
+  const rNo = row.rightLine;
+  const kind = row.kind;
+  const isDel = kind === 'delete' || kind === 'replace';
+  const isAdd = kind === 'insert' || kind === 'replace';
+
+  const lCode = lNo ? renderCodeLine(leftSrc[lNo - 1] ?? '', leftToks[lNo - 1], row.leftMarks) : '';
+  const rCode = rNo ? renderCodeLine(rightSrc[rNo - 1] ?? '', rightToks[rNo - 1], row.rightMarks) : '';
+  const lnDisCls = allowLineComment ? '' : 'disabled';
+  const lTitle = !lNo ? '' : allowLineComment ? `点击为旧版 L${lNo} 添加批注` : 'AST 视图行号非真实源码行号，请切回原始 Diff 写批注';
+  const rTitle = !rNo ? '' : allowLineComment ? `点击为新版 L${rNo} 添加批注` : 'AST 视图行号非真实源码行号，请切回原始 Diff 写批注';
+
+  let tr = `<tr data-left-line="${lNo || ''}" data-right-line="${rNo || ''}">` +
+    `<td class="ln ${lnDisCls} ${isDel && lNo ? 'del' : ''}" ${lNo && allowLineComment ? `data-c-side="L" data-c-line="${Number(lNo)}"` : ''} title="${esc(lTitle)}">${lNo || ''}</td>` +
+    `<td class="sig ${isDel && lNo ? 'del' : ''}">${isDel && lNo ? '−' : ''}</td>` +
+    `<td class="code ${!lNo ? 'blank' : isDel ? 'del' : ''}" data-side="left">${lCode}</td>` +
+    `<td class="ln mid ${lnDisCls} ${isAdd && rNo ? 'add' : ''}" ${rNo && allowLineComment ? `data-c-side="R" data-c-line="${Number(rNo)}"` : ''} title="${esc(rTitle)}">${rNo || ''}</td>` +
+    `<td class="sig ${isAdd && rNo ? 'add' : ''}">${isAdd && rNo ? '+' : ''}</td>` +
+    `<td class="code ${!rNo ? 'blank' : isAdd ? 'add' : ''}" data-side="right">${rCode}</td>` +
+    `</tr>`;
+
+  if (allowLineComment) {
+    if (lNo) tr += renderInlineCommentRow(file.id, 'L', lNo, 6, `旧版 L${lNo}`);
+    if (rNo) tr += renderInlineCommentRow(file.id, 'R', rNo, 6, `新版 L${rNo}`);
+  }
+  return tr;
+}
+
+function renderUnifiedRow(file, row, leftSrc, rightSrc, leftToks, rightToks, allowLineComment) {
+  const lNo = row.leftLine;
+  const rNo = row.rightLine;
+  const kind = row.kind;
+  const lnDisCls = allowLineComment ? '' : 'disabled';
+  let out = '';
+
+  const emitLine = (lnL, lnR, cls, sig, codeHtml, primarySide, primaryLine, dataSide) => {
+    const attrs = (primaryLine && allowLineComment) ? `data-c-side="${primarySide}" data-c-line="${Number(primaryLine)}" title="点击添加批注"` : '';
+    return `<tr data-left-line="${lnL || ''}" data-right-line="${lnR || ''}">` +
+      `<td class="ln ${lnDisCls} ${cls}" ${attrs}>${lnL || ''}</td>` +
+      `<td class="ln ${lnDisCls} ${cls}" ${attrs}>${lnR || ''}</td>` +
+      `<td class="sig ${cls}">${sig}</td>` +
+      `<td class="code ${cls}" data-side="${dataSide}">${codeHtml}</td></tr>`;
+  };
+
+  if (kind === 'equal') {
+    const html = renderCodeLine(rightSrc[rNo - 1] ?? '', rightToks[rNo - 1], null);
+    out += emitLine(lNo, rNo, '', '', html, 'R', rNo, 'right');
+    if (allowLineComment) {
+      // Preserve comments added on left side in Split mode when viewing Unified mode.
+      if (lNo) out += renderInlineCommentRow(file.id, 'L', lNo, 4, `旧版 L${lNo}`);
+      if (rNo) out += renderInlineCommentRow(file.id, 'R', rNo, 4, `新版 L${rNo}`);
+    }
+  } else {
+    if (lNo) {
+      const html = renderCodeLine(leftSrc[lNo - 1] ?? '', leftToks[lNo - 1], row.leftMarks);
+      out += emitLine(lNo, '', 'del', '−', html, 'L', lNo, 'left');
+      if (allowLineComment) out += renderInlineCommentRow(file.id, 'L', lNo, 4, `旧版 L${lNo}`);
+    }
+    if (rNo) {
+      const html = renderCodeLine(rightSrc[rNo - 1] ?? '', rightToks[rNo - 1], row.rightMarks);
+      out += emitLine('', rNo, 'add', '+', html, 'R', rNo, 'right');
+      if (allowLineComment) out += renderInlineCommentRow(file.id, 'R', rNo, 4, `新版 L${rNo}`);
+    }
+  }
+  return out;
+}
+
+function renderGapSection(file, gapKey, leftStart, leftEnd, rightStart, leftSrc, rightSrc, leftToks, rightToks, allowLineComment, posKind) {
+  const total = leftEnd - leftStart;
+  if (total <= 0) return '';
+  if (file.diffOnly) {
+    return `<div class="gap-bar"><span>⋯ 已省略 ${total} 行未改代码（--diff-only 模式）</span></div>`;
+  }
+  const exp = state.expandedGaps[gapKey] || { top: 0, bottom: 0, all: false };
+  const isAll = state.expandAll || exp.all || (exp.top + exp.bottom >= total);
+  const renderRow = state.layout === 'unified' ? renderUnifiedRow : renderSplitRow;
+  const colgroup = state.layout === 'unified'
+    ? '<colgroup><col class="c-ln"><col class="c-ln"><col class="c-sig"><col></colgroup>'
+    : '<colgroup><col class="c-ln"><col class="c-sig"><col class="c-code"><col class="c-ln"><col class="c-sig"><col class="c-code"></colgroup>';
+  const cls = `diff ${state.layout === 'split' ? 'split-tbl' : ''} ${state.wrap ? 'wrap' : ''}`;
+
+  const renderRange = (offsetStart, offsetEnd) => {
+    let rowsHtml = '';
+    for (let k = offsetStart; k < offsetEnd; k++) {
+      rowsHtml += renderRow(
+        file,
+        { kind: 'equal', leftLine: leftStart + k, rightLine: rightStart + k },
+        leftSrc, rightSrc, leftToks, rightToks, allowLineComment
+      );
+    }
+    return rowsHtml ? `<div class="table-scroll"><table class="${cls}">${colgroup}<tbody>${rowsHtml}</tbody></table></div>` : '';
+  };
+
+  if (isAll) return renderRange(0, total);
+
+  let html = '';
+  if (exp.top > 0) html += renderRange(0, exp.top);
+  const rem = total - exp.top - exp.bottom;
+  // Directionally intuitive buttons: top gap only expands up from hunk 0; tail gap only expands down from last hunk.
+  const showDown = rem > 20 && posKind !== 'head';
+  const showUp = rem > 20 && posKind !== 'tail';
+  html += `<div class="gap-bar">
+    <span>⋯ 已折叠 ${rem} 行无变化代码</span>
+    ${showDown ? `<button class="btn sm" data-gap-act="top" data-gap-key="${esc(gapKey)}">↓ 向下展开 20 行</button>` : ''}
+    ${showUp ? `<button class="btn sm" data-gap-act="bottom" data-gap-key="${esc(gapKey)}">↑ 向上展开 20 行</button>` : ''}
+    <button class="btn sm" data-gap-act="all" data-gap-key="${esc(gapKey)}">展开全部 ${rem} 行</button>
+  </div>`;
+  if (exp.bottom > 0) html += renderRange(total - exp.bottom, total);
+  return html;
+}
+
+function renderDiffView() {
+  const file = activeFile();
+  const mount = $('fileDiffMount');
+  if (!file) {
+    mount.innerHTML = '<div class="panel"><div class="empty-box">当前范围内没有检测到代码差异。</div></div>';
+    return;
+  }
+
+  const logicOpt = $('diffViewSelect').querySelector('option[value="logic"]');
+  const hasLogic = Boolean(file.views && file.views.logic);
+  logicOpt.disabled = !hasLogic;
+  if (!hasLogic && state.diffView === 'logic') {
+    state.diffView = 'raw';
+    $('diffViewSelect').value = 'raw';
+  }
+
+  const view = getActiveView(file);
+  const stats = view.stats || { added: 0, removed: 0 };
+  const leftHref = safeUrl(file.leftUrl);
+  const rightHref = safeUrl(file.rightUrl);
+  const stSafe = ['A', 'M', 'D', 'R'].includes(file.status) ? file.status : 'M';
+  const allowLineComment = state.diffView !== 'logic';
+
+  let html = `<div class="file-header">
+    <div>
+      <h2 class="file-title">${esc(file.title || file.path)}</h2>
+      <div class="file-sub">
+        <span class="st-tag st-${stSafe}">${esc(file.status)}</span>
+        <span>${file.oldPath ? `${esc(file.oldPath)} → ${esc(file.path)}` : esc(file.path)}</span>
+        <span style="color:var(--add-ink);font-weight:600">+${Number(stats.added) || 0}</span>
+        <span style="color:var(--del-ink);font-weight:600">−${Number(stats.removed) || 0}</span>
+        ${file.untracked ? '<span class="pill blue">未跟踪</span>' : ''}
+        ${(file.metaChanges || []).map(mc => `<span class="pill amber">${esc(mc)}</span>`).join('')}
+        ${leftHref ? `<a href="${esc(leftHref)}" target="_blank" rel="noopener noreferrer">旧版链接 ↗</a>` : ''}
+        ${rightHref ? `<a href="${esc(rightHref)}" target="_blank" rel="noopener noreferrer">新版链接 ↗</a>` : ''}
+      </div>
+    </div>
+    <label style="font-size:12.5px;display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+      <input type="checkbox" id="fileReviewedToggle" ${saved.reviewed[file.id] ? 'checked' : ''}> 本文件已审阅
+    </label>
+  </div>`;
+
+  if (state.showExplain && file.goal) {
+    html += `<div class="goal-box"><b>改动目标：</b>${esc(file.goal)}</div>`;
+  }
+
+  if (state.showExplain && file.notes && file.notes.length) {
+    html += `<div class="notes-grid">${file.notes.map(n => `
+      <div class="note-card">
+        ${n.tag ? `<span class="pill accent">${esc(n.tag)}</span>` : ''}
+        <span>${esc(n.text)}</span>
+        <button class="btn sm" data-jump-side="${n.side === 'left' ? 'left' : 'right'}" data-jump-line="${Number(n.line) || 1}">${n.side === 'left' ? '旧' : '新'} L${Number(n.line) || 1} ↗</button>
+      </div>`).join('')}</div>`;
+  }
+
+  if (file.symbols && file.symbols.length) {
+    const statusMap = { unchanged: ['green', 'AST 未变'], modified: ['amber', '函数有改动'], added: ['blue', '新增定义'], deleted: ['red', '已删除'] };
+    html += `<details class="details-block"><summary>Python 函数 / 类级 AST 校验（${file.symbols.length} 项）</summary>
+      <table class="proof-table"><thead><tr><th>符号</th><th>类型</th><th>状态</th><th>定位</th></tr></thead><tbody>
+      ${file.symbols.map(s => {
+        const pair = statusMap[s.status] || ['neutral', String(s.status || '')];
+        const jSide = s.rightLine ? 'right' : 'left';
+        const jLine = Number(s.rightLine || s.leftLine) || 0;
+        return `<tr><td><code>${esc(s.name)}</code></td><td>${esc(s.kind)}</td><td><span class="pill ${esc(pair[0])}">${esc(pair[1])}</span></td>
+          <td>${jLine ? `<button class="btn sm" data-jump-side="${jSide}" data-jump-line="${jLine}">L${jLine} ↗</button>` : '-'}</td></tr>`;
+      }).join('')}</tbody></table></details>`;
+  }
+
+  const hashLabel = file.hashScope === 'redacted' ? '脱敏后 SHA-256' : '源码 SHA-256';
+  html += `<details class="details-block"><summary>源码校验与 ${hashLabel} 溯源</summary>
+    <div class="mono-meta">
+      <div><b>旧版（${hashLabel}）：</b>${esc(file.leftHash || '（新增文件）')}</div>
+      <div><b>新版（${hashLabel}）：</b>${esc(file.rightHash || '（已删除文件）')}</div>
+    </div></details>`;
+
+  if (file.isBinary) {
+    html += `<div class="diff-frame"><div class="empty-box">二进制文件（旧版 ${Number(file.leftSize) || 0} bytes → 新版 ${Number(file.rightSize) || 0} bytes），不展示文本差异。</div></div>`;
+    mount.innerHTML = html;
+    bindDiffDynamicEvents();
+    return;
+  }
+  if (file.truncated) {
+    html += `<div class="diff-frame"><div class="empty-box">${esc(file.truncateReason || '文件过大，已省略内联展示，请直接查看 changes.diff。')}</div></div>`;
+    mount.innerHTML = html;
+    bindDiffDynamicEvents();
+    return;
+  }
+
+  const leftSrc = getSourceLines(file, 'left', state.diffView);
+  const rightSrc = getSourceLines(file, 'right', state.diffView);
+  const leftToks = tokenizeFile(leftSrc, file.ext, `${file.id}:${state.diffView}:L`);
+  const rightToks = tokenizeFile(rightSrc, file.ext, `${file.id}:${state.diffView}:R`);
+
+  const leftHeader = file.leftLabel || `${D.meta.leftRef || '旧版'} · ${file.oldPath || file.path}`;
+  const rightHeader = file.rightLabel || `${D.meta.rightRef || '新版'} · ${file.path}`;
+  const modeNote = state.diffView === 'logic'
+    ? 'Python AST 逻辑视图：已忽略注释与格式差异；行号为 AST 重排后行号，写行级批注或定位源码请切回“原始行 Diff”。'
+    : state.diffView === 'ignoreWs'
+      ? '忽略空白视图：过滤了纯缩进/空格变动，行号仍对应真实源码行号。'
+      : '';
+
+  if (modeNote) html += `<div style="font-size:12px;color:var(--muted);margin-bottom:8px">${esc(modeNote)}</div>`;
+
+  html += `<div class="diff-frame">
+    <div class="diff-cols-head ${state.layout === 'unified' ? 'unified' : ''}">
+      ${state.layout === 'unified' ? `<div>${esc(leftHeader)} → ${esc(rightHeader)}</div>` : `<div>${esc(leftHeader)}</div><div>${esc(rightHeader)}</div>`}
+    </div>`;
+
+  const hunks = view.hunks || [];
+  if (!hunks.length) {
+    const emptyMsg = (file.metaChanges && file.metaChanges.length)
+      ? `正文无文本行差异，但存在元数据变化：${file.metaChanges.join(' / ')}。`
+      : '当前视图下无代码差异。';
+    html += `<div class="empty-box">${esc(emptyMsg)}</div></div>`;
+    mount.innerHTML = html;
+    bindDiffDynamicEvents();
+    return;
+  }
+
+  const renderRow = state.layout === 'unified' ? renderUnifiedRow : renderSplitRow;
+  const colgroup = state.layout === 'unified'
+    ? '<colgroup><col class="c-ln"><col class="c-ln"><col class="c-sig"><col></colgroup>'
+    : '<colgroup><col class="c-ln"><col class="c-sig"><col class="c-code"><col class="c-ln"><col class="c-sig"><col class="c-code"></colgroup>';
+  const tblCls = `diff ${state.layout === 'split' ? 'split-tbl' : ''} ${state.wrap ? 'wrap' : ''}`;
+
+  let prevLeftEnd = 1;
+  let prevRightEnd = 1;
+
+  for (let hi = 0; hi < hunks.length; hi++) {
+    const h = hunks[hi];
+    const effLeftStart = h.leftCount > 0 ? h.leftStart : prevLeftEnd;
+    if (effLeftStart > prevLeftEnd) {
+      const gapKey = JSON.stringify([file.id, state.diffView, 'g', hi]);
+      const posKind = hi === 0 ? 'head' : 'mid';
+      html += renderGapSection(file, gapKey, prevLeftEnd, effLeftStart, prevRightEnd, leftSrc, rightSrc, leftToks, rightToks, allowLineComment, posKind);
+    }
+
+    const hNote = state.diffView === 'raw' && file.hunkNotes ? file.hunkNotes[h.id] : null;
+    const userHunkText = getHunkNote(file.id, state.diffView, h.id);
+
+    html += `<section class="hunk ${state.activeHunkIdx === hi ? 'focused' : ''}" data-hunk-idx="${hi}" data-hunk-id="${esc(h.id)}">
+      <div class="hunk-head">
+        <span>@@ −${Number(h.leftStart)},${Number(h.leftCount)} +${Number(h.rightStart)},${Number(h.rightCount)} @@ ${esc(h.scope || '')}</span>
+        <span style="display:flex;gap:6px;align-items:center">
+          ${hNote && hNote.tag && state.showExplain ? `<span class="pill accent">${esc(hNote.tag)}</span>` : ''}
+          <span class="pill neutral">${esc(h.id)}</span>
+        </span>
+      </div>`;
+
+    if (state.showExplain && hNote && (hNote.summary || hNote.impact || hNote.attention)) {
+      html += `<div class="hunk-explain">
+        ${hNote.summary ? `<div><b>改动说明：</b>${esc(hNote.summary)}</div>` : ''}
+        ${hNote.impact ? `<div class="ex-impact"><b>影响范围：</b>${esc(hNote.impact)}</div>` : ''}
+        ${hNote.attention ? `<div class="ex-warn"><b>注意：</b>${esc(hNote.attention)}</div>` : ''}
+      </div>`;
+    }
+
+    html += `<div class="table-scroll"><table class="${tblCls}">${colgroup}<tbody>`;
+    for (const row of h.rows) {
+      html += renderRow(file, row, leftSrc, rightSrc, leftToks, rightToks, allowLineComment);
+    }
+    html += `</tbody></table></div>
+      <details class="hunk-note" ${userHunkText ? 'open' : ''}>
+        <summary>Hunk 批注（${esc(state.diffView)}）${userHunkText ? ' · 已填写' : ''}${allowLineComment ? ' · 也可点击行号写行级批注' : ''}</summary>
+        <textarea data-hunk-id-input="${esc(h.id)}" placeholder="记录对本改动块的评审意见…">${esc(userHunkText)}</textarea>
+      </details>
+    </section>`;
+
+    if (h.leftCount > 0) prevLeftEnd = h.leftStart + h.leftCount;
+    if (h.rightCount > 0) prevRightEnd = h.rightStart + h.rightCount;
+  }
+
+  if (prevLeftEnd <= leftSrc.length) {
+    const tailKey = JSON.stringify([file.id, state.diffView, 'gtail']);
+    html += renderGapSection(file, tailKey, prevLeftEnd, leftSrc.length + 1, prevRightEnd, leftSrc, rightSrc, leftToks, rightToks, allowLineComment, 'tail');
+  }
+
+  html += '</div>';
+  mount.innerHTML = html;
+  bindDiffDynamicEvents();
+  highlightDiffSearchHits();
+}
+
+function bindDiffDynamicEvents() {
+  const file = activeFile();
+  if (!file) return;
+
+  const revBox = $('fileReviewedToggle');
+  if (revBox) {
+    revBox.onchange = () => {
+      saved.reviewed[file.id] = revBox.checked;
+      persist();
+      renderSidebar();
+    };
+  }
+
+  const mount = $('fileDiffMount');
+  mount.querySelectorAll('[data-gap-act]').forEach(btn => {
+    btn.onclick = () => {
+      const key = btn.dataset.gapKey;
+      const act = btn.dataset.gapAct;
+      const cur = state.expandedGaps[key] || { top: 0, bottom: 0, all: false };
+      if (act === 'all') cur.all = true;
+      else if (act === 'top') cur.top += 20;
+      else if (act === 'bottom') cur.bottom += 20;
+      state.expandedGaps[key] = cur;
+      renderDiffView();
+    };
+  });
+
+  mount.querySelectorAll('[data-c-side]').forEach(td => {
+    td.onclick = () => {
+      const side = td.dataset.cSide;
+      const line = Number(td.dataset.cLine);
+      const same = state.openComment && state.openComment.fileId === file.id && state.openComment.side === side && state.openComment.line === line;
+      state.openComment = same ? null : { fileId: file.id, side, line };
+      renderDiffView();
+      const ta = mount.querySelector('textarea[data-line-input="1"]');
+      if (ta) ta.focus();
+    };
+  });
+
+  mount.querySelectorAll('[data-edit-side]').forEach(btn => {
+    btn.onclick = () => {
+      state.openComment = { fileId: file.id, side: btn.dataset.editSide, line: Number(btn.dataset.editLine) };
+      renderDiffView();
+      const ta = mount.querySelector('textarea[data-line-input="1"]');
+      if (ta) ta.focus();
+    };
+  });
+
+  mount.querySelectorAll('[data-save-side]').forEach(btn => {
+    btn.onclick = () => {
+      const ta = mount.querySelector('textarea[data-line-input="1"]');
+      setLineNote(file.id, btn.dataset.saveSide, Number(btn.dataset.saveLine), ta ? ta.value.trim() : '');
+      state.openComment = null;
+      persist();
+      renderSidebar();
+      renderDiffView();
+    };
+  });
+
+  mount.querySelectorAll('[data-cancel-line]').forEach(btn => {
+    btn.onclick = () => { state.openComment = null; renderDiffView(); };
+  });
+
+  mount.querySelectorAll('[data-del-side]').forEach(btn => {
+    btn.onclick = () => {
+      setLineNote(file.id, btn.dataset.delSide, Number(btn.dataset.delLine), '');
+      state.openComment = null;
+      persist();
+      renderSidebar();
+      renderDiffView();
+    };
+  });
+
+  mount.querySelectorAll('textarea[data-hunk-id-input]').forEach(ta => {
+    ta.oninput = () => {
+      setHunkNote(file.id, state.diffView, ta.dataset.hunkIdInput, ta.value.trim());
+      persist();
+      renderSidebar();
+    };
+  });
+
+  mount.querySelectorAll('[data-jump-line]').forEach(btn => {
+    btn.onclick = () => jumpToDiffLine(btn.dataset.jumpSide || 'right', Number(btn.dataset.jumpLine));
+  });
+}
+
+function expandGapContainingLine(file, side, lineNum) {
+  const hunks = (file.views && file.views.raw && file.views.raw.hunks) || [];
+  let prevL = 1, prevR = 1;
+  for (let hi = 0; hi < hunks.length; hi++) {
+    const h = hunks[hi];
+    const effL = h.leftCount > 0 ? h.leftStart : prevL;
+    const gapLen = effL - prevL;
+    if (gapLen > 0) {
+      const hitL = side === 'left' && lineNum >= prevL && lineNum < effL;
+      const hitR = side === 'right' && lineNum >= prevR && lineNum < prevR + gapLen;
+      if (hitL || hitR) {
+        state.expandedGaps[JSON.stringify([file.id, 'raw', 'g', hi])] = { top: 0, bottom: 0, all: true };
+        return true;
+      }
+    }
+    if (h.leftCount > 0) prevL = h.leftStart + h.leftCount;
+    if (h.rightCount > 0) prevR = h.rightStart + h.rightCount;
+  }
+  const tailLen = ((file.source && file.source.left) || []).length + 1 - prevL;
+  if (tailLen > 0) {
+    state.expandedGaps[JSON.stringify([file.id, 'raw', 'gtail'])] = { top: 0, bottom: 0, all: true };
+    return true;
+  }
+  return false;
+}
+
+function jumpToDiffLine(side, lineNum) {
+  const file = activeFile();
+  if (!file) return;
+  if (state.diffView !== 'raw') {
+    state.diffView = 'raw';
+    $('diffViewSelect').value = 'raw';
+    renderDiffView();
+  }
+  const attr = side === 'left' ? 'data-left-line' : 'data-right-line';
+  let tr = $('fileDiffMount').querySelector(`tr[${attr}="${lineNum}"]`);
+  if (!tr && !file.diffOnly && expandGapContainingLine(file, side, lineNum)) {
+    renderDiffView();
+    tr = $('fileDiffMount').querySelector(`tr[${attr}="${lineNum}"]`);
+  }
+  if (!tr) { toast(`未找到 ${side === 'left' ? '旧版' : '新版'} L${lineNum}`); return; }
+  $('fileDiffMount').querySelectorAll('tr.jump-focus').forEach(el => el.classList.remove('jump-focus'));
+  tr.classList.add('jump-focus');
+  tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+/* ---------- Cross-File Global Search (Deduplicated, Code-Only) ---------- */
+function getDeletedOrReplacedLeftLines(file) {
+  const changed = new Set();
+  if (file.fullRows && file.fullRows.length) {
+    for (const r of file.fullRows) {
+      if ((r.kind === 'delete' || r.kind === 'replace') && r.leftLine) changed.add(r.leftLine);
+    }
+    return changed;
+  }
+  const hunks = (file.views && file.views.raw && file.views.raw.hunks) || [];
+  for (const h of hunks) {
+    for (const r of h.rows) {
+      if ((r.kind === 'delete' || r.kind === 'replace') && r.leftLine) changed.add(r.leftLine);
+    }
+  }
+  return changed;
+}
+
+function runGlobalSearch() {
+  const q = $('globalSearch').value.trim().toLowerCase();
+  state.searchHits = [];
+  state.searchIdx = -1;
+  if (q) {
+    for (const f of D.files) {
+      if (f.isBinary || f.truncated || !f.source) continue;
+      // Search all right lines once, plus only deleted/replaced left lines (avoids double-counting unchanged rows).
+      const rightLines = f.source.right || [];
+      for (let i = 0; i < rightLines.length; i++) {
+        if (rightLines[i] && rightLines[i].toLowerCase().includes(q)) {
+          state.searchHits.push({ fileId: f.id, side: 'right', line: i + 1 });
+        }
+      }
+      const leftChanged = getDeletedOrReplacedLeftLines(f);
+      const leftLines = f.source.left || [];
+      for (let i = 0; i < leftLines.length; i++) {
+        if (leftChanged.has(i + 1) && leftLines[i] && leftLines[i].toLowerCase().includes(q)) {
+          state.searchHits.push({ fileId: f.id, side: 'left', line: i + 1 });
+        }
+      }
+    }
+  }
+  $('searchStat').textContent = state.searchHits.length ? `${state.searchHits.length} 处` : '0';
+  highlightDiffSearchHits();
+}
+
+function highlightDiffSearchHits() {
+  const q = $('globalSearch').value.trim().toLowerCase();
+  $('fileDiffMount').querySelectorAll('table.diff td.code').forEach(td => {
+    td.classList.remove('search-hit', 'search-current');
+    if (q && td.textContent.toLowerCase().includes(q)) td.classList.add('search-hit');
+  });
+}
+
+function stepGlobalSearch(dir) {
+  if (!state.searchHits.length) { toast('没有匹配的源码'); return; }
+  state.searchIdx = (state.searchIdx + dir + state.searchHits.length) % state.searchHits.length;
+  const hit = state.searchHits[state.searchIdx];
+  $('searchStat').textContent = `${state.searchIdx + 1}/${state.searchHits.length}`;
+  if (state.selectedId !== hit.fileId) {
+    state.selectedId = hit.fileId;
+    renderSidebar();
+    renderDiffView();
+  }
+  jumpToDiffLine(hit.side, hit.line);
+  $('fileDiffMount').querySelectorAll('td.code.search-current').forEach(el => el.classList.remove('search-current'));
+  const attr = hit.side === 'left' ? 'data-left-line' : 'data-right-line';
+  const tr = $('fileDiffMount').querySelector(`tr[${attr}="${hit.line}"]`);
+  const td = tr && (tr.querySelector(`td.code[data-side="${hit.side}"]`) || tr.querySelector('td.code'));
+  if (td) td.classList.add('search-current');
+}
+
+function stepHunk(dir) {
+  const hunks = Array.from($('fileDiffMount').querySelectorAll('section.hunk'));
+  if (!hunks.length) { toast('当前文件没有改动块'); return; }
+  if (state.activeHunkIdx < 0) state.activeHunkIdx = dir > 0 ? 0 : hunks.length - 1;
+  else state.activeHunkIdx = (state.activeHunkIdx + dir + hunks.length) % hunks.length;
+  hunks.forEach((h, i) => h.classList.toggle('focused', i === state.activeHunkIdx));
+  hunks[state.activeHunkIdx].scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+/* ---------- Full Code + Logic Guide Mode ---------- */
+function renderFullMode() {
+  const file = activeFile();
+  if (!file) {
+    $('fullHead').innerHTML = '<strong>无可展示文件</strong>';
+    $('fullLeftCode').innerHTML = '';
+    $('fullRightCode').innerHTML = '';
+    $('fullWrapTbody').innerHTML = '';
+    $('guidePane').innerHTML = '';
+    return;
+  }
+
+  const stats = (file.views && file.views.raw && file.views.raw.stats) || { added: 0, removed: 0 };
+  const stSafe = ['A', 'M', 'D', 'R'].includes(file.status) ? file.status : 'M';
+  $('fullHead').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <div>
+      <strong style="font-size:15px">${esc(file.title || file.path)}</strong>
+      <span class="st-tag st-${stSafe}" style="margin-left:8px">${esc(file.status)}</span>
+      <span style="margin-left:8px;font-size:12px;color:var(--add-ink)">+${Number(stats.added) || 0}</span>
+      <span style="margin-left:4px;font-size:12px;color:var(--del-ink)">−${Number(stats.removed) || 0}</span>
+    </div>
+    <span class="pill accent">${file.diffOnly ? '精简模式（仅差异块）' : '全量源码完整保留'}</span>
+  </div>
+  ${file.goal ? `<div style="font-size:12px;color:var(--muted);margin-top:4px">${esc(file.goal)}</div>` : ''}
+  ${file.io && (file.io.input || file.io.output) ? `<div style="font-size:11.5px;color:var(--muted);margin-top:4px"><b>INPUT:</b> <code>${esc(file.io.input || '-')}</code> &nbsp;|&nbsp; <b>OUTPUT:</b> <code>${esc(file.io.output || '-')}</code></div>` : ''}`;
+
+  const leftSrc = (file.source && file.source.left) || [];
+  const rightSrc = (file.source && file.source.right) || [];
+  const lHead = `${file.leftLabel || D.meta.leftRef || '旧版'} · ${leftSrc.length} 行`;
+  const rHead = `${file.rightLabel || D.meta.rightRef || '新版'} · ${rightSrc.length} 行`;
+  $('fullLeftHead').textContent = lHead;
+  $('fullRightHead').textContent = rHead;
+  $('fullWrapLeftHead').textContent = lHead;
+  $('fullWrapRightHead').textContent = rHead;
+
+  const lUrl = safeUrl(file.leftUrl), rUrl = safeUrl(file.rightUrl);
+  $('fullLeftUrl').classList.toggle('hidden', !lUrl); if (lUrl) $('fullLeftUrl').href = lUrl;
+  $('fullRightUrl').classList.toggle('hidden', !rUrl); if (rUrl) $('fullRightUrl').href = rUrl;
+
+  if (file.isBinary || file.truncated || file.diffOnly) {
+    const msg = file.isBinary
+      ? '二进制文件，不展示文本源码。'
+      : file.diffOnly
+        ? '当前为 --diff-only 精简模式，未嵌入完整源码，请切回「集中 Diff」查看变更块。'
+        : (file.truncateReason || '文件过大，请查看 changes.diff。');
+    $('fullSplitPanes').classList.remove('hidden');
+    $('fullWrappedPane').classList.add('hidden');
+    $('fullLeftCode').innerHTML = `<div class="empty-box">${esc(msg)}</div>`;
+    $('fullRightCode').innerHTML = `<div class="empty-box">${esc(msg)}</div>`;
+    renderGuidePane(file);
+    return;
+  }
+
+  const leftToks = tokenizeFile(leftSrc, file.ext, `${file.id}:raw:L`);
+  const rightToks = tokenizeFile(rightSrc, file.ext, `${file.id}:raw:R`);
+  const rows = file.fullRows || [];
+
+  if (state.fullWrap) {
+    $('fullSplitPanes').classList.add('hidden');
+    $('fullWrappedPane').classList.remove('hidden');
+    const trParts = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const lNo = r.leftLine, rNo = r.rightLine;
+      const lCls = !lNo ? 'gap' : (r.kind === 'delete' || r.kind === 'replace') ? 'del' : '';
+      const rCls = !rNo ? 'gap' : (r.kind === 'insert' || r.kind === 'replace') ? 'add' : '';
+      const lHtml = lNo ? renderCodeLine(leftSrc[lNo - 1] ?? '', leftToks[lNo - 1], r.leftMarks) : '';
+      const rHtml = rNo ? renderCodeLine(rightSrc[rNo - 1] ?? '', rightToks[rNo - 1], r.rightMarks) : '';
+      trParts.push(`<tr data-row="${i}" data-left-line="${lNo || ''}" data-right-line="${rNo || ''}">` +
+        `<td class="fw-ln ${lCls}" data-fw-side="left" data-fw-line="${lNo || ''}">${lNo || ''}</td>` +
+        `<td class="fw-code ${lCls}" data-fw-code-side="left">${lHtml}</td>` +
+        `<td class="fw-ln fw-mid fw-rln ${rCls}" data-fw-side="right" data-fw-line="${rNo || ''}">${rNo || ''}</td>` +
+        `<td class="fw-code ${rCls}" data-fw-code-side="right">${rHtml}</td></tr>`);
+    }
+    $('fullWrapTbody').innerHTML = trParts.join('');
+    $('fullWrapScroll').scrollTop = 0;
+  } else {
+    $('fullSplitPanes').classList.remove('hidden');
+    $('fullWrappedPane').classList.add('hidden');
+    const leftParts = [], rightParts = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const lNo = r.leftLine, rNo = r.rightLine;
+      const lCls = !lNo ? 'gap' : (r.kind === 'delete' || r.kind === 'replace') ? 'del' : '';
+      const rCls = !rNo ? 'gap' : (r.kind === 'insert' || r.kind === 'replace') ? 'add' : '';
+      const lHtml = lNo ? renderCodeLine(leftSrc[lNo - 1] ?? '', leftToks[lNo - 1], r.leftMarks) : '';
+      const rHtml = rNo ? renderCodeLine(rightSrc[rNo - 1] ?? '', rightToks[rNo - 1], r.rightMarks) : '';
+      leftParts.push(`<div class="f-row ${lCls}" data-row="${i}" data-line="${lNo || ''}"><span class="f-ln">${lNo || ''}</span><span>${lHtml}</span></div>`);
+      rightParts.push(`<div class="f-row ${rCls}" data-row="${i}" data-line="${rNo || ''}"><span class="f-ln">${rNo || ''}</span><span>${rHtml}</span></div>`);
+    }
+    $('fullLeftCode').innerHTML = leftParts.join('');
+    $('fullRightCode').innerHTML = rightParts.join('');
+    $('fullLeftPane').scrollTop = $('fullRightPane').scrollTop = 0;
+    $('fullLeftPane').scrollLeft = $('fullRightPane').scrollLeft = 0;
+  }
+
+  state.fullChapterIdx = 0;
+  renderGuidePane(file);
+  runFullSearch(false);
+}
+
+function renderGuidePane(file) {
+  const pane = $('guidePane');
+  const chapters = file.chapters || [];
+  let html = '';
+
+  if (chapters.length) {
+    const idx = Math.max(0, Math.min(chapters.length - 1, state.fullChapterIdx));
+    const c = chapters[idx];
+    html += `<div class="guide-eyebrow">逻辑导读 · ${String(idx + 1).padStart(2, '0')} / ${chapters.length}</div>
+      <h3 class="guide-title">${esc(c.title)}</h3>
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">
+        新版 L${Number(c.start)}–L${Number(c.end)}
+        <button class="btn sm" data-full-locate="${Number(c.start)}" data-full-side="right" style="margin-left:6px">定位代码 ↗</button>
+      </div>
+      ${c.logic ? `<div class="guide-sec"><h4>这段代码做什么</h4><div>${esc(c.logic)}</div></div>` : ''}
+      ${c.output ? `<div class="guide-sec"><h4>输出</h4><div>${esc(c.output)}</div></div>` : ''}
+      ${c.attention ? `<div class="banner-warn" style="margin-top:10px;font-size:12px"><b>需要注意</b><br>${esc(c.attention)}</div>` : ''}
+      <div class="guide-sec" style="border-top:1px solid var(--border-soft);padding-top:10px">
+        <h4>按执行流程阅读</h4>
+        ${chapters.map((ch, j) => `<button class="chapter-btn ${j === idx ? 'active' : ''}" data-chapter="${j}">
+          <span style="color:var(--muted);font-family:var(--mono)">${String(j + 1).padStart(2, '0')}</span>
+          <span>${esc(ch.title)}</span>
+        </button>`).join('')}
+      </div>`;
+
+    if (state.fullWrap) {
+      for (const tr of $('fullWrapTbody').children) {
+        const ln = Number(tr.dataset.rightLine);
+        tr.classList.toggle('chapter-hit', ln >= c.start && ln <= c.end);
+      }
+    } else {
+      for (const el of $('fullRightCode').children) {
+        const ln = Number(el.dataset.line);
+        el.classList.toggle('chapter-hit', ln >= c.start && ln <= c.end);
+      }
+    }
+  } else {
+    html += `<div class="guide-eyebrow">代码改动导览</div>
+      <h3 class="guide-title">${esc(file.title || file.path)}</h3>
+      <div style="font-size:12px;color:var(--muted)">${esc(file.goal || '点击左侧代码行号或下方改动块快速定位。')}</div>`;
+  }
+
+  const hunks = (file.views && file.views.raw && file.views.raw.hunks) || [];
+  const hunkNotes = file.hunkNotes || {};
+  if (hunks.length) {
+    html += `<div class="guide-sec" style="border-top:1px solid var(--border-soft);padding-top:10px">
+      <h4>本文件改动块（${hunks.length}）</h4>
+      ${hunks.map(h => {
+        const hn = hunkNotes[h.id];
+        const targetSide = h.rightCount > 0 ? 'right' : 'left';
+        const targetLine = Number(h.rightCount > 0 ? h.rightStart : h.leftStart) || 1;
+        return `<div class="guide-hunk-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <code style="font-size:11px">${esc(h.id)} · ${esc(h.scope || `L${targetLine}`)}</code>
+            <button class="btn sm" data-full-locate="${targetLine}" data-full-side="${targetSide}">定位 ↗</button>
+          </div>
+          ${hn && hn.summary ? `<div style="margin-top:4px">${esc(hn.summary)}</div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  pane.innerHTML = html;
+  pane.querySelectorAll('[data-chapter]').forEach(b => {
+    b.onclick = () => {
+      state.fullChapterIdx = Number(b.dataset.chapter);
+      renderGuidePane(file);
+      locateFullLine(file.chapters[state.fullChapterIdx].start, 'right', false);
+    };
+  });
+  pane.querySelectorAll('[data-full-locate]').forEach(b => {
+    b.onclick = () => locateFullLine(Number(b.dataset.fullLocate), b.dataset.fullSide || 'right', true);
+  });
+}
+
+function locateFullLine(lineNum, side = 'right', syncChapter = true) {
+  const file = activeFile();
+  if (!file || !file.fullRows || !file.fullRows.length) return;
+  const max = ((file.source && file.source[side]) || []).length;
+  if (!max) return;
+  const clamped = Math.max(1, Math.min(max, Number(lineNum) || 1));
+  const rowIdx = file.fullRows.findIndex(r => (side === 'left' ? r.leftLine : r.rightLine) === clamped);
+  if (rowIdx < 0) return;
+
+  if (state.fullWrap) {
+    $('fullWrapTbody').querySelectorAll('tr.focus').forEach(el => el.classList.remove('focus'));
+    const tr = $('fullWrapTbody').children[rowIdx];
+    if (tr) {
+      tr.classList.add('focus');
+      $('fullWrapScroll').scrollTop = Math.max(0, tr.offsetTop - 90);
+    }
+  } else {
+    document.querySelectorAll('.f-row.focus').forEach(el => el.classList.remove('focus'));
+    const lEl = $('fullLeftCode').children[rowIdx];
+    const rEl = $('fullRightCode').children[rowIdx];
+    if (lEl) lEl.classList.add('focus');
+    if (rEl) rEl.classList.add('focus');
+    const target = side === 'left' ? lEl : rEl;
+    if (target) {
+      const top = Math.max(0, target.offsetTop - 90);
+      $('fullLeftPane').scrollTop = top;
+      $('fullRightPane').scrollTop = top;
+    }
+  }
+
+  if (syncChapter && file.chapters && file.chapters.length) {
+    const rLine = file.fullRows[rowIdx].rightLine || clamped;
+    const ci = file.chapters.findIndex(c => rLine >= c.start && rLine <= c.end);
+    if (ci >= 0 && ci !== state.fullChapterIdx) {
+      state.fullChapterIdx = ci;
+      renderGuidePane(file);
+    }
+  }
+}
+
+function runFullSearch(jump = true) {
+  const file = activeFile();
+  $('fullLeftCode').querySelectorAll('.hit').forEach(el => el.classList.remove('hit'));
+  $('fullRightCode').querySelectorAll('.hit').forEach(el => el.classList.remove('hit'));
+  $('fullWrapTbody').querySelectorAll('.hit').forEach(el => el.classList.remove('hit'));
+
+  const q = $('fullSearch').value.trim().toLowerCase();
+  state.fullSearchHits = [];
+  state.fullSearchIdx = -1;
+  if (q && file && file.source && !file.diffOnly) {
+    const leftChanged = getDeletedOrReplacedLeftLines(file);
+    (file.source.right || []).forEach((txt, idx) => {
+      if (txt.toLowerCase().includes(q)) {
+        state.fullSearchHits.push({ side: 'right', line: idx + 1 });
+        if (state.fullWrap) {
+          const td = $('fullWrapTbody').querySelector(`tr[data-right-line="${idx + 1}"] td[data-fw-code-side="right"]`);
+          if (td) td.classList.add('hit');
+        } else {
+          const el = $('fullRightCode').querySelector(`[data-line="${idx + 1}"]`);
+          if (el) el.classList.add('hit');
+        }
+      }
+    });
+    (file.source.left || []).forEach((txt, idx) => {
+      if (leftChanged.has(idx + 1) && txt.toLowerCase().includes(q)) {
+        state.fullSearchHits.push({ side: 'left', line: idx + 1 });
+        if (state.fullWrap) {
+          const td = $('fullWrapTbody').querySelector(`tr[data-left-line="${idx + 1}"] td[data-fw-code-side="left"]`);
+          if (td) td.classList.add('hit');
+        } else {
+          const el = $('fullLeftCode').querySelector(`[data-line="${idx + 1}"]`);
+          if (el) el.classList.add('hit');
+        }
+      }
+    });
+  }
+  $('fullSearchStat').textContent = state.fullSearchHits.length ? `${state.fullSearchHits.length} 处` : '0';
+  if (jump && state.fullSearchHits.length) stepFullSearch(1);
+}
+
+function stepFullSearch(dir) {
+  if (!state.fullSearchHits.length) { toast('未找到匹配项'); return; }
+  state.fullSearchIdx = (state.fullSearchIdx + dir + state.fullSearchHits.length) % state.fullSearchHits.length;
+  const hit = state.fullSearchHits[state.fullSearchIdx];
+  $('fullSearchStat').textContent = `${state.fullSearchIdx + 1}/${state.fullSearchHits.length}`;
+  locateFullLine(hit.line, hit.side, true);
+}
+
+/* ---------- Downloads & Exports ---------- */
+function downloadBlob(filename, text, mime = 'text/plain;charset=utf-8') {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function buildSingleFileUnifiedDiff(file) {
+  const srcL = (file.source && file.source.left) || [];
+  const srcR = (file.source && file.source.right) || [];
+  // Always export standard raw unified diff so patch structure stays valid.
+  const view = (file.views && file.views.raw) || { hunks: [] };
+  const oldP = file.oldPath || file.path;
+  const fromLbl = file.status === 'A' ? '/dev/null' : `a/${oldP}`;
+  const toLbl = file.status === 'D' ? '/dev/null' : `b/${file.path}`;
+  let out = '';
+  if (D.meta && D.meta.patchApplicable === false) {
+    out += `# REDACTED DIFF (${(D.meta.redaction && D.meta.redaction.mode) || 'redacted'}): review only; do not git apply.\n`;
+  }
+  out += `diff --git a/${oldP} b/${file.path}\n`;
+  if (file.status === 'A') out += `new file mode ${file.newMode || '100644'}\n`;
+  else if (file.status === 'D') out += `deleted file mode ${file.oldMode || '100644'}\n`;
+  else if (file.oldMode && file.newMode && file.oldMode !== file.newMode) {
+    out += `old mode ${file.oldMode}\nnew mode ${file.newMode}\n`;
+  }
+  if (file.status === 'R' && file.oldPath && file.oldPath !== file.path) {
+    out += `rename from ${file.oldPath}\nrename to ${file.path}\n`;
+  }
+  if ((view.hunks || []).length) {
+    out += `--- ${fromLbl}\n+++ ${toLbl}\n`;
+    for (const h of view.hunks) {
+      out += `@@ -${h.leftStart},${h.leftCount} +${h.rightStart},${h.rightCount} @@\n`;
+      for (const r of h.rows) {
+        if (r.kind === 'equal') out += ' ' + (srcR[r.rightLine - 1] ?? '') + '\n';
+        else {
+          if (r.leftLine) out += '-' + (srcL[r.leftLine - 1] ?? '') + '\n';
+          if (r.rightLine) out += '+' + (srcR[r.rightLine - 1] ?? '') + '\n';
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function exportReviewMarkdown() {
+  const lines = [
+    `# Code Review 记录 · ${D.meta.title || 'Diff Review'}`,
+    '',
+    `- 对比范围：\`${D.meta.leftRef || 'baseline'}\` → \`${D.meta.rightRef || 'current'}\``,
+    `- 快照时间：${D.meta.generatedAt || '-'}`,
+    `- 审阅进度：${D.files.filter(f => saved.reviewed[f.id]).length} / ${D.files.length} 文件已审阅`,
+    '',
+  ];
+  for (const f of D.files) {
+    const rev = saved.reviewed[f.id] ? '✅ 已审阅' : '⬜ 未审阅';
+    const fHunkMap = saved.hunkNotes[f.id] || {};
+    const fLineMap = saved.lineNotes[f.id] || {};
+    const hunkEntries = Object.entries(fHunkMap).filter(([, v]) => v);
+    const lineEntries = Object.entries(fLineMap)
+      .filter(([, v]) => v)
+      .sort((a, b) => Number(a[0].split(':')[1]) - Number(b[0].split(':')[1]));
+    if (!saved.reviewed[f.id] && !hunkEntries.length && !lineEntries.length) continue;
+    lines.push(`## \`${f.path}\` (${f.status}) — ${rev}`);
+    for (const [k, v] of hunkEntries) {
+      const [vMode, hid] = k.split(':');
+      lines.push(`- **[${hid}${vMode !== 'raw' ? ` · ${vMode}` : ''}]** ${String(v).trim()}`);
+    }
+    for (const [k, v] of lineEntries) {
+      const [side, ln] = k.split(':');
+      lines.push(`- **[${side === 'L' ? '旧版' : '新版'} L${ln}]** ${String(v).trim()}`);
+    }
+    lines.push('');
+  }
+  const md = lines.join('\n');
+  downloadBlob('review-notes.md', md, 'text/markdown;charset=utf-8');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(md).then(() => toast('已下载 review-notes.md 并复制到剪贴板')).catch(() => toast('已下载 review-notes.md'));
+  } else {
+    toast('已下载 review-notes.md');
+  }
+}
+
+function exportReviewJson() {
+  const payload = {
+    title: D.meta.title,
+    generatedAt: D.meta.generatedAt,
+    leftRef: D.meta.leftRef,
+    rightRef: D.meta.rightRef,
+    files: D.files.map(f => ({ id: f.id, path: f.path, leftHash: f.leftHash, rightHash: f.rightHash })),
+    reviewed: saved.reviewed,
+    hunkNotes: saved.hunkNotes,
+    lineNotes: saved.lineNotes,
+  };
+  downloadBlob('review-notes.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+  toast('已下载 review-notes.json');
+}
+
+/* ---------- Mode Switching & Global Event Wiring ---------- */
+function switchMode(mode) {
+  state.mode = mode;
+  $('tabDiff').classList.toggle('active', mode === 'diff');
+  $('tabDiff').setAttribute('aria-selected', String(mode === 'diff'));
+  $('tabFull').classList.toggle('active', mode === 'full');
+  $('tabFull').setAttribute('aria-selected', String(mode === 'full'));
+  $('diffModeView').classList.toggle('hidden', mode !== 'diff');
+  $('fullModeView').classList.toggle('hidden', mode !== 'full');
+  $('shell').classList.toggle('full-mode', mode === 'full');
+  if (mode === 'diff') renderDiffView();
+  else renderFullMode();
+}
+
+function selectFile(id) {
+  state.selectedId = id;
+  state.activeHunkIdx = -1;
+  state.openComment = null;
+  renderSidebar();
+  if (state.mode === 'diff') { renderDiffView(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  else renderFullMode();
+}
+
+$('tabDiff').onclick = () => switchMode('diff');
+$('tabFull').onclick = () => switchMode('full');
+$('toggleRailBtn').onclick = () => $('shell').classList.toggle('rail-hidden');
+$('helpBtn').onclick = () => $('helpModal').classList.remove('hidden');
+$('closeHelpBtn').onclick = () => $('helpModal').classList.add('hidden');
+$('helpModal').onclick = e => { if (e.target === $('helpModal')) $('helpModal').classList.add('hidden'); };
+
+$('fileFilter').oninput = e => { state.fileQuery = e.target.value; renderSidebar(); };
+$('statusFilters').onclick = e => {
+  const chip = e.target.closest('[data-filter]');
+  if (!chip) return;
+  state.statusFilter = chip.dataset.filter;
+  renderSidebar();
+};
+$('fileTree').onclick = e => {
+  const item = e.target.closest('[data-file-id]');
+  if (item) selectFile(item.dataset.fileId);
+};
+
+$('diffViewSelect').onchange = e => { state.diffView = e.target.value; state.activeHunkIdx = -1; state.openComment = null; renderDiffView(); };
+$('layoutSelect').onchange = e => { state.layout = e.target.value; renderDiffView(); };
+$('showExplainToggle').onchange = e => { state.showExplain = e.target.checked; renderDiffView(); };
+$('wrapToggle').onchange = e => { state.wrap = e.target.checked; renderDiffView(); };
+$('expandAllToggle').onchange = e => { state.expandAll = e.target.checked; renderDiffView(); };
+$('prevHunkBtn').onclick = () => stepHunk(-1);
+$('nextHunkBtn').onclick = () => stepHunk(1);
+$('globalSearch').oninput = runGlobalSearch;
+$('globalSearch').onkeydown = e => { if (e.key === 'Enter') stepGlobalSearch(e.shiftKey ? -1 : 1); };
+$('searchPrevBtn').onclick = () => stepGlobalSearch(-1);
+$('searchNextBtn').onclick = () => stepGlobalSearch(1);
+$('downloadFileDiffBtn').onclick = () => {
+  const f = activeFile();
+  if (f) {
+    if (state.diffView !== 'raw') toast('已按原始行 Diff 导出标准 .diff 补丁');
+    downloadBlob((f.path.split('/').pop() || 'file') + '.diff', buildSingleFileUnifiedDiff(f));
+  }
+};
+
+$('fullWrapToggle').onchange = e => { state.fullWrap = e.target.checked; renderFullMode(); };
+$('fullSearch').oninput = () => runFullSearch(false);
+$('fullSearch').onkeydown = e => { if (e.key === 'Enter') stepFullSearch(e.shiftKey ? -1 : 1); };
+$('fullSearchPrev').onclick = () => stepFullSearch(-1);
+$('fullSearchNext').onclick = () => stepFullSearch(1);
+$('jumpLineBtn').onclick = () => locateFullLine($('jumpLineInput').value, $('jumpSide').value, true);
+$('jumpLineInput').onkeydown = e => { if (e.key === 'Enter') locateFullLine($('jumpLineInput').value, $('jumpSide').value, true); };
+$('downloadSourceBtn').onclick = () => {
+  const f = activeFile();
+  const side = $('jumpSide').value;
+  if (!f || !f.source || f.diffOnly) { toast('当前模式不支持下载完整源码'); return; }
+  const name = `${side === 'left' ? 'baseline' : 'current'}_${f.path.split('/').pop() || 'source.txt'}`;
+  downloadBlob(name, (f.source[side] || []).join('\n') + '\n');
+};
+$('toggleGuideBtn').onclick = () => {
+  const hidden = $('fullWorkspace').classList.toggle('guide-hidden');
+  $('toggleGuideBtn').textContent = hidden ? '展开导读' : '收起导读';
+};
+
+for (const [idA, idB] of [['fullLeftPane', 'fullRightPane'], ['fullRightPane', 'fullLeftPane']]) {
+  $(idA).addEventListener('scroll', () => {
+    if (state.syncingScroll) return;
+    state.syncingScroll = true;
+    $(idB).scrollTop = $(idA).scrollTop;
+    requestAnimationFrame(() => { state.syncingScroll = false; });
+  });
+}
+for (const [codeId, side] of [['fullLeftCode', 'left'], ['fullRightCode', 'right']]) {
+  $(codeId).onclick = e => {
+    const ln = e.target.closest('.f-ln');
+    if (ln && ln.parentElement.dataset.line) locateFullLine(Number(ln.parentElement.dataset.line), side, true);
+  };
+}
+$('fullWrapTbody').onclick = e => {
+  const td = e.target.closest('[data-fw-line]');
+  if (td && td.dataset.fwLine) locateFullLine(Number(td.dataset.fwLine), td.dataset.fwSide || 'right', true);
+};
+
+$('exportMdBtn').onclick = exportReviewMarkdown;
+$('exportJsonBtn').onclick = exportReviewJson;
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { $('helpModal').classList.add('hidden'); return; }
+  const tag = (e.target && e.target.tagName) || '';
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'j' && state.mode === 'diff') { e.preventDefault(); stepHunk(1); }
+  else if (e.key === 'k' && state.mode === 'diff') { e.preventDefault(); stepHunk(-1); }
+  else if (e.key === ']' || e.key === '[') {
+    const list = filteredFiles();
+    const cur = list.findIndex(f => f.id === state.selectedId);
+    if (list.length) {
+      const next = (cur + (e.key === ']' ? 1 : -1) + list.length) % list.length;
+      selectFile(list[next].id);
+    }
+  } else if (e.key === '/') {
+    e.preventDefault();
+    (state.mode === 'diff' ? $('globalSearch') : $('fullSearch')).focus();
+  } else if (e.key === 'e' && state.mode === 'diff') {
+    state.showExplain = !state.showExplain;
+    $('showExplainToggle').checked = state.showExplain;
+    renderDiffView();
+  } else if (e.key === 'm') {
+    switchMode(state.mode === 'diff' ? 'full' : 'diff');
+  } else if (e.key === 'v' && state.mode === 'diff') {
+    state.layout = state.layout === 'split' ? 'unified' : 'split';
+    $('layoutSelect').value = state.layout;
+    renderDiffView();
+  } else if (e.key === 'r') {
+    const f = activeFile();
+    if (f) {
+      saved.reviewed[f.id] = !saved.reviewed[f.id];
+      persist();
+      renderSidebar();
+      if (state.mode === 'diff') renderDiffView();
+      toast(saved.reviewed[f.id] ? '已标记为已审阅' : '已取消审阅标记');
+    }
+  } else if (e.key === '?') {
+    $('helpModal').classList.toggle('hidden');
+  }
+});
+
+if (window.innerWidth <= 820) $('shell').classList.add('rail-hidden');
+renderHeaderAndSummary();
+renderSidebar();
+renderDiffView();
+</script>
+</body>
+</html>

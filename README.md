@@ -9,6 +9,7 @@
 <!-- CATALOG:START -->
 | 名称 | 说明 | 入口文档 |
 | :--- | :--- | :--- |
+| `code-diff-review` | **离线讲解式代码 Diff 审阅生成器**<br>• 单文件双模式离线 HTML（集中 Diff 双/单栏 + 全量代码与逻辑导读）与标准 `changes.diff`<br>• 支持 Git 工作区/分支及任意双目录对比，含词元级高亮、Python AST 视图与行级批注导出<br>• 内置三档隐私脱敏（`none`/`secrets`/`strict`）与外部本地 Profile 运行期注入 | [README](./code-diff-review/README.md) · [SKILL](./code-diff-review/SKILL.md) |
 | `netease-playlist` | **网易云个性化推歌与自动建单**<br>• 多风格独立偏好记忆（全局共性 + 分场景分桶）<br>• 扫码授权，精准搜歌过滤翻唱/伴奏并建隐私歌单<br>• 回读红心收藏与删歌行为，自动校准听歌品味 | [README](./netease-playlist/README.md) · [SKILL](./netease-playlist/SKILL.md) |
 | `skill-packager` | **跨 Agent Skill 打包与发布工具**<br>• 自动同步至默认合集仓或新建独立 GitHub 仓库<br>• 个人/公司隐私零容忍双层审核 + 多端沙箱安装验收<br>• 自动生成含 Clone 生效指南的 README 与目录索引 | [README](./skill-packager/README.md) · [SKILL](./skill-packager/SKILL.md) |
 | `vlog-auto-edit` | **本地旅行 Vlog 全自动剪辑流水线**<br>• 支持手机/运动相机混拍筛选与横竖屏画幅切换<br>• 看片后按画面情绪智能推荐配乐，支持秒级补挂与无 BGM 母带导出<br>• 自动生成去 AI 味旁白、配音与字幕，审片微调后导出 4K 成片 | [README](./vlog-auto-edit/README.md) · [SKILL](./vlog-auto-edit/SKILL.md) |
