@@ -270,12 +270,22 @@ def record_playlist_history(
         f"{'/'.join(s.get('artists') or [])} - {s.get('name', '')}".strip(" -")
         for s in matched_songs
     ]
+    tracks = [
+        {
+            "id": int(s["id"]),
+            "artist": "/".join(s.get("artists") or []),
+            "title": s.get("name") or "",
+        }
+        for s in matched_songs
+        if s.get("id")
+    ]
     history = list(profile.get("history") or [])
     record: dict[str, Any] = {
         "created_at": int(time.time()),
         "playlist_name": playlist_name,
         "playlist_id": playlist_id,
         "songs": song_labels,
+        "tracks": tracks,
     }
     if scene:
         record["scene"] = normalize_scene_key(scene)
@@ -284,14 +294,14 @@ def record_playlist_history(
     save_profile(profile)
 
 
-def normalize_text(text: str) -> str:
-    s = text.strip().translate(TRAD_TRANS).lower()
+def normalize_text(text: str | None) -> str:
+    s = (text or "").strip().translate(TRAD_TRANS).lower()
     s = re.sub(r"[\s\-_·•'\"‘’“”《》【】\[\]（）().,!！?？:：;；/\\&]+", "", s)
     return s
 
 
-def strip_brackets(text: str) -> str:
-    return re.sub(r"[（(\[【][^）)\]】]*[）)\]】]", "", text).strip()
+def strip_brackets(text: str | None) -> str:
+    return re.sub(r"[（(\[【][^）)\]】]*[）)\]】]", "", text or "").strip()
 
 
 def aes_cbc_encrypt(data: bytes, key: bytes) -> str:
@@ -525,6 +535,60 @@ class NeteaseClient:
                 }
             )
         return out
+
+    def get_liked_song_ids(self, uid: int) -> list[int]:
+        data = self.post_weapi("/weapi/song/like/get", {"uid": uid})
+        if data.get("code") != 200:
+            raise RuntimeError(f"获取红心喜欢列表失败: {data}")
+        return [int(x) for x in (data.get("ids") or [])]
+
+    def get_songs_detail(self, song_ids: list[int]) -> list[dict[str, Any]]:
+        songs: list[dict[str, Any]] = []
+        chunk_size = 500
+        for i in range(0, len(song_ids), chunk_size):
+            chunk = song_ids[i : i + chunk_size]
+            c_param = json.dumps([{"id": int(sid)} for sid in chunk], separators=(",", ":"))
+            data = self.post_weapi("/weapi/v3/song/detail", {"c": c_param})
+            if data.get("code") != 200:
+                raise RuntimeError(f"获取歌曲详情失败: {data}")
+            for s in data.get("songs") or []:
+                artists = [a.get("name") or "" for a in (s.get("ar") or []) if a.get("name")]
+                songs.append(
+                    {
+                        "id": int(s["id"]),
+                        "name": s.get("name") or "",
+                        "artists": artists,
+                        "album": (s.get("al") or {}).get("name") or "",
+                    }
+                )
+        return songs
+
+    def get_playlist_detail(self, playlist_id: int) -> dict[str, Any]:
+        data = self.post_weapi("/weapi/v6/playlist/detail", {"id": playlist_id, "n": 1000, "s": 0})
+        if data.get("code") != 200:
+            raise RuntimeError(f"获取歌单详情失败 (code={data.get('code')}): {data.get('message') or data}")
+        pl = data.get("playlist") or {}
+        track_ids = [int(t["id"]) for t in (pl.get("trackIds") or []) if t.get("id")]
+        raw_tracks = pl.get("tracks") or []
+        if len(raw_tracks) >= len(track_ids):
+            tracks = [
+                {
+                    "id": int(s["id"]),
+                    "name": s.get("name") or "",
+                    "artists": [a.get("name") or "" for a in (s.get("ar") or []) if a.get("name")],
+                    "album": (s.get("al") or {}).get("name") or "",
+                }
+                for s in raw_tracks
+                if s.get("id")
+            ]
+        else:
+            tracks = self.get_songs_detail(track_ids)
+        return {
+            "id": int(pl.get("id") or playlist_id),
+            "name": pl.get("name") or "",
+            "track_count": len(tracks),
+            "tracks": tracks,
+        }
 
 
 def score_candidate(candidate: dict[str, Any], target_title: str, target_artist: str) -> tuple[int, list[str]]:
@@ -1157,6 +1221,214 @@ def cmd_profile_reset(args: argparse.Namespace) -> int:
     return 0
 
 
+def _song_base_keys(title: str, artists: list[str]) -> set[tuple[str, str]]:
+    title_key = normalize_text(strip_brackets(title))
+    if not title_key:
+        return set()
+    keys: set[tuple[str, str]] = set()
+    for artist in artists:
+        a_key = normalize_text(artist)
+        if a_key:
+            keys.add((a_key, title_key))
+    return keys
+
+
+def _find_history_record(profile: dict[str, Any], playlist_id: int | None, scene: str) -> dict[str, Any] | None:
+    history = profile.get("history") or []
+    if playlist_id is not None:
+        for item in history:
+            if int(item.get("playlist_id") or 0) == int(playlist_id):
+                return item
+        return None
+    if scene:
+        norm_scene = normalize_scene_key(scene)
+        for item in history:
+            if item.get("scene") == norm_scene:
+                return item
+    return history[0] if history else None
+
+
+def _extract_initial_songs(record: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if not record:
+        return []
+    if record.get("tracks"):
+        return [
+            {
+                "id": int(t["id"]) if t.get("id") else None,
+                "artist": str(t.get("artist") or ""),
+                "title": str(t.get("title") or ""),
+            }
+            for t in record["tracks"]
+            if t.get("title")
+        ]
+    out = []
+    for line in record.get("songs") or []:
+        parsed = parse_song_line(str(line))
+        if parsed.get("title"):
+            out.append({"id": None, "artist": parsed.get("artist") or "", "title": parsed["title"]})
+    return out
+
+
+def cmd_sync_feedback(args: argparse.Namespace) -> int:
+    client = NeteaseClient()
+    status = client.get_account_status()
+    if not status["logged_in"] or not status["user_id"]:
+        output_result({"ok": False, "code": "NOT_LOGGED_IN", "message": "未登录或登录已过期，请先扫码登录"}, args.json)
+        return 2
+
+    profile, _ = load_profile()
+    hist_record = _find_history_record(profile, args.playlist_id, args.scene or "")
+    playlist_id = args.playlist_id or (int(hist_record["playlist_id"]) if hist_record and hist_record.get("playlist_id") else None)
+    if not playlist_id:
+        output_result(
+            {"ok": False, "message": "未找到目标歌单，请传入 --playlist-id 或先使用 create 生成歌单"},
+            args.json,
+        )
+        return 1
+
+    target_scene = normalize_scene_key(args.scene) if args.scene else (hist_record.get("scene") or "" if hist_record else "")
+    pl_detail = client.get_playlist_detail(int(playlist_id))
+    current_tracks = pl_detail["tracks"]
+
+    # 1. 拉取红心喜欢集合（含精确 ID 与同歌不同专辑版本兜底）
+    liked_ids = client.get_liked_song_ids(int(status["user_id"]))
+    liked_id_set = set(liked_ids)
+    liked_norm_keys: set[tuple[str, str]] = set()
+    if not args.exact_id_only and liked_ids:
+        for song in client.get_songs_detail(liked_ids):
+            liked_norm_keys.update(_song_base_keys(song["name"], song["artists"]))
+
+    # 2. 可选检查用户指定的其他自建收藏歌单
+    other_pl_id_map: dict[int, list[str]] = {}
+    other_pl_key_map: dict[tuple[str, str], list[str]] = {}
+    for other_pid in args.other_playlist_ids or []:
+        if int(other_pid) == int(playlist_id):
+            continue
+        other_detail = client.get_playlist_detail(int(other_pid))
+        other_name = other_detail["name"] or str(other_pid)
+        for song in other_detail["tracks"]:
+            other_pl_id_map.setdefault(song["id"], []).append(other_name)
+            if not args.exact_id_only:
+                for k in _song_base_keys(song["name"], song["artists"]):
+                    other_pl_key_map.setdefault(k, []).append(other_name)
+
+    # 3. 分类当前歌单中的歌曲：强喜欢 vs 中性留存
+    liked_items: list[dict[str, Any]] = []
+    neutral_items: list[dict[str, Any]] = []
+    current_id_set = {t["id"] for t in current_tracks}
+    current_norm_keys: set[tuple[str, str]] = set()
+    for t in current_tracks:
+        t_keys = _song_base_keys(t["name"], t["artists"])
+        current_norm_keys.update(t_keys)
+        artist_str = "/".join(t["artists"])
+        sources: list[str] = []
+        match_types: list[str] = []
+
+        if t["id"] in liked_id_set:
+            match_types.append("exact_id")
+            sources.append("我喜欢的音乐")
+        elif any(k in liked_norm_keys for k in t_keys):
+            match_types.append("same_song_other_version")
+            sources.append("我喜欢的音乐(同歌其他专辑版本)")
+
+        other_hits: list[str] = []
+        if t["id"] in other_pl_id_map:
+            other_hits.extend(other_pl_id_map[t["id"]])
+        for k in t_keys:
+            if k in other_pl_key_map:
+                other_hits.extend(other_pl_key_map[k])
+        if other_hits:
+            match_types.append("other_playlist")
+            sources.extend(sorted(set(other_hits)))
+
+        entry = {
+            "id": t["id"],
+            "artist": artist_str,
+            "title": t["name"],
+            "album": t.get("album") or "",
+        }
+        if match_types:
+            liked_items.append({**entry, "match_types": match_types, "sources": sources})
+        else:
+            neutral_items.append(entry)
+
+    # 4. 对比建单初始清单，识别被用户手动从歌单删除的歌曲
+    initial_songs = _extract_initial_songs(hist_record)
+    removed_items: list[dict[str, Any]] = []
+    for orig in initial_songs:
+        orig_id = orig.get("id")
+        if orig_id and orig_id in current_id_set:
+            continue
+        orig_artists = [p.strip() for p in re.split(r"[/、&]+", orig.get("artist") or "") if p.strip()]
+        orig_keys = _song_base_keys(orig["title"], orig_artists)
+        if orig_keys and any(k in current_norm_keys for k in orig_keys):
+            continue
+        if not orig_keys and any(
+            normalize_text(strip_brackets(t["name"])) == normalize_text(strip_brackets(orig["title"]))
+            for t in current_tracks
+        ):
+            continue
+        removed_items.append(orig)
+
+    # 5. 可选自动写入本地偏好档案
+    applied = False
+    applied_scope = None
+    if args.apply and (liked_items or removed_items):
+        like_entries = [{"artist": x["artist"], "title": x["title"]} for x in liked_items]
+        dislike_entries = [{"artist": x.get("artist") or "", "title": x["title"]} for x in removed_items]
+        if target_scene:
+            bucket = profile["profiles"].get(target_scene) or empty_bucket(label=args.label or target_scene)
+            if args.label:
+                bucket["label"] = args.label.strip()
+            if like_entries:
+                bucket["liked_songs"] = merge_song_list(bucket["liked_songs"], like_entries)
+                bucket["disliked_songs"] = remove_songs(bucket["disliked_songs"], like_entries)
+            if dislike_entries:
+                bucket["disliked_songs"] = merge_song_list(bucket["disliked_songs"], dislike_entries)
+                bucket["liked_songs"] = remove_songs(bucket["liked_songs"], dislike_entries)
+            bucket["updated_at"] = int(time.time())
+            profile["profiles"][target_scene] = bucket
+            applied_scope = f"scene:{target_scene}"
+        else:
+            bucket = profile["global"]
+            if like_entries:
+                bucket["liked_songs"] = merge_song_list(bucket["liked_songs"], like_entries)
+                bucket["disliked_songs"] = remove_songs(bucket["disliked_songs"], like_entries)
+            if dislike_entries:
+                bucket["disliked_songs"] = merge_song_list(bucket["disliked_songs"], dislike_entries)
+                bucket["liked_songs"] = remove_songs(bucket["liked_songs"], dislike_entries)
+            bucket["updated_at"] = int(time.time())
+            profile["global"] = bucket
+            applied_scope = "global"
+        save_profile(profile)
+        applied = True
+
+    output_result(
+        {
+            "ok": True,
+            "playlist": {
+                "id": pl_detail["id"],
+                "name": pl_detail["name"],
+                "current_count": pl_detail["track_count"],
+                "initial_history_count": len(initial_songs) if hist_record else None,
+            },
+            "scene": target_scene or None,
+            "summary": {
+                "liked_count": len(liked_items),
+                "removed_count": len(removed_items),
+                "neutral_count": len(neutral_items),
+            },
+            "liked": liked_items,
+            "removed": removed_items,
+            "neutral": neutral_items,
+            "applied": applied,
+            "applied_scope": applied_scope,
+        },
+        args.json,
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="网易云音乐歌单自动化工具")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1256,6 +1528,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_pr = prof_sub.add_parser("reset", help="清空整份本机听歌偏好档案")
     p_pr.add_argument("--json", action="store_true")
     p_pr.set_defaults(func=cmd_profile_reset)
+
+    p_sf = sub.add_parser("sync-feedback", help="回读已生成歌单的红心收藏与手动删除，自动提炼隐式喜好反馈")
+    p_sf.add_argument("--playlist-id", type=int, help="目标歌单 ID（留空时自动读取本地历史中最近一次建单）")
+    p_sf.add_argument("--scene", default="", help="关联的风格分桶（留空时自动继承历史记录中的 scene）")
+    p_sf.add_argument("--label", default="", help="当分桶不存在时新建的可读名称")
+    p_sf.add_argument("--other-playlist-ids", type=int, nargs="*", help="额外检查是否收藏进了这些自建歌单 ID")
+    p_sf.add_argument("--exact-id-only", action="store_true", help="仅按歌曲 ID 精确比对，不做同歌不同专辑版本兜底")
+    p_sf.add_argument("--apply", action="store_true", help="自动将识别出的喜欢/删除结果写入对应风格偏好档案")
+    p_sf.add_argument("--json", action="store_true")
+    p_sf.set_defaults(func=cmd_sync_feedback)
 
     return parser
 

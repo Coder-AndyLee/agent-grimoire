@@ -1,6 +1,6 @@
 # netease-playlist
 
-> 结合多风格听歌偏好档案推歌，并一键搜索匹配、新建网易云音乐歌单供 App 直接播放。
+> 结合多风格听歌偏好档案推歌，一键搜索匹配、新建网易云音乐歌单供 App 直接播放，并支持回读歌单红心收藏与删除行为自动校准品味。
 
 [← 返回仓库总目录](../README.md)
 
@@ -8,6 +8,7 @@
 
 - 让 AI 助手根据你的听歌品味推荐歌曲，并直接生成网易云音乐歌单（默认隐私歌单，打开 App 即可播放）。
 - 按不同风格/场景独立维护听歌偏好（`global` 全局共性 + `profiles.<scene>` 分风格分桶，如港风、City Pop、欧美 R&B、运动、专注纯音乐互不串味），收到喜好反馈后持续校准。
+- 自动回读已生成歌单在 App 中的**红心收藏**（兼容同歌不同专辑版本）、**收藏进其他自建歌单**与**手动删除**行为，把隐式反馈沉淀为偏好档案。
 - 向已有网易云自建歌单追加歌曲，或自动规避伴奏、翻唱、DJ、Remix、Live 与无版权灰歌。
 
 ## 前置条件
@@ -92,6 +93,7 @@ Copy-Item -Recurse -Force ".\netease-playlist" "$HOME\.agents\skills\netease-pla
 
 ### 对话中自然触发
 - “推荐一些复古 City Pop，顺便帮我建个网易云歌单”
+- “回读一下上次帮我建的歌单，根据我点红心和删掉的歌更新偏好，再推一轮新歌”
 - “刚才推的那几首里第 2、4 首很喜欢，记住我在这个风格下的偏好再推一轮”
 - “把这几首歌加到我已有的网易云歌单里”
 
@@ -115,7 +117,11 @@ uv run netease-playlist/scripts/netease_playlist.py create \
   --scene city-pop \
   --songs "歌手A - 歌曲1" "歌手B - 歌曲2"
 
-# 4. 清除本地登录凭证或重置偏好档案
+# 4. 回读已生成歌单的红心收藏与手动删除，自动校准偏好档案
+uv run netease-playlist/scripts/netease_playlist.py sync-feedback --json
+uv run netease-playlist/scripts/netease_playlist.py sync-feedback --apply --json
+
+# 5. 清除本地登录凭证或重置偏好档案
 uv run netease-playlist/scripts/netease_playlist.py logout
 uv run netease-playlist/scripts/netease_playlist.py profile delete --scene city-pop
 ```

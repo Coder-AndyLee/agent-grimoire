@@ -1,6 +1,6 @@
 ---
 name: netease-playlist
-description: 结合用户多风格听歌偏好档案推荐歌曲，并将清单自动搜索匹配生成网易云音乐歌单供 App 直接播放。当用户要求推荐歌曲、把推荐歌曲建成网易云歌单、向已有歌单加歌、根据喜好反馈修正推荐偏好，或配置/检查网易云扫码登录时使用。
+description: 结合用户多风格听歌偏好档案推荐歌曲，自动搜索匹配生成网易云音乐歌单供 App 直接播放，并支持回读已生成歌单的红心收藏与删除行为自动校准品味。当用户要求推荐歌曲、把推荐歌曲建成网易云歌单、向已有歌单加歌、回读歌单收藏/喜欢情况更新偏好、根据口头反馈修正偏好，或配置/检查网易云扫码登录时使用。
 ---
 
 # 网易云音乐个性化推歌与歌单生成
@@ -36,9 +36,18 @@ uv run "<skill_dir>/scripts/netease_playlist.py" profile show --scene "<scene-ke
 
 **完成标准**：已加载 `global` 与对应风格分桶（或确认尚无历史档案），选曲边界清晰不串味。
 
-### 2. 记录反馈并更新偏好（仅在收到喜好反馈时）
+### 2. 记录反馈并更新偏好（口头反馈或回读歌单行为时）
 
-- **更新某风格/场景分桶**（推荐，互不干扰）：
+- **自动回读歌单收藏与删除校准**（用户要求“读一下上次歌单看我收藏了哪些”或希望从 App 里的红心/删歌自动学习品味）：
+  ```bash
+  # 先预览分析（自动读取最近一次建单；可用 --playlist-id / --scene / --other-playlist-ids 指定）
+  uv run "<skill_dir>/scripts/netease_playlist.py" sync-feedback --json
+
+  # 确认后直接落盘写入对应风格分桶（红心/收藏进其他歌单 -> liked_songs；从歌单手动删除 -> disliked_songs；留存未动 -> 观望不误判）
+  uv run "<skill_dir>/scripts/netease_playlist.py" sync-feedback --apply --json
+  ```
+  自动支持**精确歌曲 ID + 同歌不同专辑版本**双层比对。完成回读后，再结合 `liked`、`removed` 与 `neutral` 提炼风格标签并用下方 `profile update` 补充 `prefer_tags` / `avoid_tags`。
+- **更新某风格/场景分桶**（口头反馈或提炼标签后落盘，互不干扰）：
   ```bash
   uv run "<skill_dir>/scripts/netease_playlist.py" profile update \
     --scene "<scene-key>" \

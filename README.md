@@ -9,9 +9,9 @@
 <!-- CATALOG:START -->
 | 名称 | 说明 | 入口文档 |
 | :--- | :--- | :--- |
-| `netease-playlist` | 结合用户多风格听歌偏好档案推荐歌曲，并将清单自动搜索匹配生成网易云音乐歌单供 App 直接播放。当用户要求推荐歌曲、把推荐歌曲建成网易云歌单、向已有歌单加歌、根据喜好反馈修正推荐偏好，或配置/检查网易云扫码登录时使用。 | [README](./netease-playlist/README.md) · [SKILL](./netease-playlist/SKILL.md) |
-| `skill-packager` | 将本地 Skill 或项目工作流打包发布到 GitHub 跨 Agent 复用仓库（支持合入个人默认合集仓自动识别更新/新建，也支持另建独立新仓库），强制执行个人与公司隐私零容忍审核校验，并生成含 Clone 后生效指南的 READM... | [README](./skill-packager/README.md) · [SKILL](./skill-packager/SKILL.md) |
-| `vlog-auto-edit` | 本地旅行 Vlog 自动剪辑流水线。当用户提供出行照片/视频文件夹（如手机 + 运动相机混拍）要求自动剪辑成 Vlog、切换横屏/竖屏画幅、自动生成去 AI 味旁白配音字幕、或基于粗剪审片页微调后出 4K 成片时触发。 | [README](./vlog-auto-edit/README.md) · [SKILL](./vlog-auto-edit/SKILL.md) |
+| `netease-playlist` | **网易云个性化推歌与自动建单**<br>• 多风格独立偏好记忆（全局共性 + 分场景分桶）<br>• 扫码授权，精准搜歌过滤翻唱/伴奏并建隐私歌单<br>• 回读红心收藏与删歌行为，自动校准听歌品味 | [README](./netease-playlist/README.md) · [SKILL](./netease-playlist/SKILL.md) |
+| `skill-packager` | **跨 Agent Skill 打包与发布工具**<br>• 自动同步至默认合集仓或新建独立 GitHub 仓库<br>• 个人/公司隐私零容忍双层审核 + 多端沙箱安装验收<br>• 自动生成含 Clone 生效指南的 README 与目录索引 | [README](./skill-packager/README.md) · [SKILL](./skill-packager/SKILL.md) |
+| `vlog-auto-edit` | **本地旅行 Vlog 全自动剪辑流水线**<br>• 支持手机/运动相机混拍筛选与横竖屏画幅切换<br>• 自动生成去 AI 味旁白、配音与字幕<br>• 支持粗剪审片页微调后一键导出 4K 成片 | [README](./vlog-auto-edit/README.md) · [SKILL](./vlog-auto-edit/SKILL.md) |
 <!-- CATALOG:END -->
 
 > 点进任意目录即可查看该 Skill / 工作流的独立 `README.md`、前置依赖与使用示例。
