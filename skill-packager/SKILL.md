@@ -1,11 +1,12 @@
 ---
 name: skill-packager
-description: 将本地 Skill 或项目工作流打包发布到 GitHub 跨 Agent 复用仓库（支持合入个人默认合集仓自动识别更新/新建，也支持另建独立新仓库），强制执行个人与公司隐私零容忍审核校验，并生成含 Clone 后生效指南的 README。当用户要求打包、发布、更新或开源 Skill / 工作流到 GitHub 时使用。
+description: 打包发布或更新本地 Skill / 工作流到 GitHub 复用仓库（含上传前完全脱敏终审与 README）。
+disable-model-invocation: true
 ---
 
 # Skill 与工作流 GitHub 打包发布
 
-> **红线约束（不可跳过）**：严禁上传任何**个人隐私**（真实姓名/拼音、邮箱、手机号、身份证/证件号、本机绝对路径、个人私有配置）与**公司敏感信息**（公司名称、内网域名/IP、内部平台或文档链接、工号/内部账号、内部专用工具与业务数据、Token/密钥/Cookie）。**每次提交与推送前都必须完成「机器自动审核 + 人工级 Diff 逐项核查」双层校验**，任一阻断项未清零一律中止上传。
+> **红线约束（不可跳过）**：严禁上传任何**个人隐私**（真实姓名/拼音、邮箱、手机号、证件号、本机绝对路径、私有配置）与**公司敏感信息**（公司/团队名、内网域名/IP、私有文档链接、内部账号/工具/业务数据、密钥/Token/Cookie）。**每次提交与推送前必须完成第 5 步「上传前完全脱敏终审」**，任一阻断项或残留未清零一律中止上传。
 
 ## 执行步骤
 
@@ -74,36 +75,51 @@ description: 将本地 Skill 或项目工作流打包发布到 GitHub 跨 Agent 
 
 **完成标准**：全文无任何 `{{...}}` 占位符，包含内嵌多 Agent 路径表、Clone 后对话/命令行/Windows 生效指南及验证卸载命令；合集仓根索引表与实际目录一致。
 
-### 4. 上传前双层严格审核与沙箱实装验收（强制）
+### 4. 沙箱实装与卸载验收
 
-1. **第一层：严格自动化隐私与合规体检**（`audit_bundle.py` 默认自动载入 `~/.config/skill-packager/config.json` 中的 `deny_regexes` 及本机 OS 用户名、全局 Git 邮箱特征，并将个人/公司邮箱、手机号、内网域名/IP、本机绝对路径、密钥/Cookie、软链与越界链接全部视为阻断项）：
+在定稿文件的基础上验证安装与卸载脚本可正常执行且无残留（合集仓追加 `--skill <item-name>`，独立单仓全量实装）：
+
+```bash
+bash <repo_root>/scripts/install.sh --target agy [--skill <item-name>] --dry-run
+TMP_HOME="$(mktemp -d)"
+HOME="${TMP_HOME}" bash <repo_root>/scripts/install.sh --target agy,claude,codex,cursor [--skill <item-name>] --mode copy
+HOME="${TMP_HOME}" bash <repo_root>/scripts/install.sh --target agy,claude,codex,cursor [--skill <item-name>] --uninstall
+rm -rf "${TMP_HOME}"
+```
+
+**完成标准**：沙箱实装与卸载全部通过且无残留；若在此阶段修改了脚本或文档，进入下一步重新终审。
+
+### 5. 上传前完全脱敏终审（强制门禁）
+
+所有文件内容与 README 定稿后、执行 `git commit` / `git push` 或 `gh repo create` 之前，**必须执行以下两步终审**（私有仓库同样执行，不得跳过）：
+
+1. **机器全量脱敏扫描（确定性规则已固化到脚本）**
    ```bash
-   python3 <本技能目录>/scripts/audit_bundle.py <repo_root> --public --check-git [--item <item-name>] [--deny-regex '<额外特征>']
+   python3 <本技能目录>/scripts/audit_bundle.py <repo_root> --public [--item <item-name>] [--deny-regex '<额外特征>']
    ```
-   - 即使新建的是私有仓库，也同样执行严格隐私拦截（禁止上传个人和公司隐私）。
-   - **阻断项必须为 `0`**；任何告警项均须逐条核查并解决或向用户说明。
-2. **第二层：人工级 Diff 与新增文件逐项复核**：
-   - 审阅 `git -C <repo_root> status --short`、`git -C <repo_root> diff` 及所有未跟踪新增文件，针对脚本、注释、示例数据与文档二次确认无遗漏的公司业务逻辑、内部工具名、真实账号、姓名、手机号或私人链接。
-3. **沙箱实装与卸载验收**（合集仓追加 `--skill <item-name>`，独立单仓全量实装）：
-   ```bash
-   bash <repo_root>/scripts/install.sh --target agy [--skill <item-name>] --dry-run
-   TMP_HOME="$(mktemp -d)"
-   HOME="${TMP_HOME}" bash <repo_root>/scripts/install.sh --target agy,claude,codex,cursor [--skill <item-name>] --mode copy
-   HOME="${TMP_HOME}" bash <repo_root>/scripts/install.sh --target agy,claude,codex,cursor [--skill <item-name>] --uninstall
-   rm -rf "${TMP_HOME}"
-   ```
+   - 目标含 `.git` 时默认自动开启局部身份核验与待推送历史提交（`author`/`committer`、`commit message`、`diff` 新增行及 `remote URL`）扫描，并自动加载本机 `config.json` `deny_regexes` 及 OS/Git 特征。
+   - **阻断项必须为 `0`**；若告警提示未配置自定义 `deny_regexes` 或存在未清空的 `.ipynb` 输出，先按需补充 `--deny-regex` 或清理输出后重跑。
+2. **人工补位终审（聚焦机器扫不到的 3 项）**
+   审阅 `git -C <repo_root> status --short`、`git -C <repo_root> diff` 及全部新增文件，逐项确认：
+   - **语境敏感信息**：无未入屏蔽词的公司/团队名、内部项目代号、内部专属 CLI/平台名、真实业务数据或中文姓名/花名；
+   - **外部域名清单**：逐条核验脚本输出的全部外部域名均为公开合法站点（发现私有文档或内网域名立即脱敏）；
+   - **非文本文件与历史残留**：逐条核验脚本列出的图片/PDF/压缩包等不含内部界面或敏感元数据；若待推送历史命中敏感残留，须重写清理历史后再推，禁止仅用新 commit 覆盖。
+   - 发现任何残留先修复，再重跑脚本直至 `0 阻断` 且上述 3 项全部清零。
 
-**完成标准**：`audit_bundle.py --public --check-git` 返回退出码 `0`，人工级复核确认零个人/公司隐私，沙箱实装与卸载通过且无残留。
+**完成标准**：`audit_bundle.py` 返回退出码 `0`（0 阻断），外部域名清单、非文本文件清单与语境敏感项均逐项核验清零。
 
-### 5. Git 身份门禁、审核回执与发布授权
+### 6. Git 身份门禁、审核回执与发布授权
 
 1. **硬性身份门禁**：
    - 若为独立新仓且未初始化 Git，执行 `git -C <repo_root> init -b main` 并立即写入局部个人身份：`git -C <repo_root> config --local user.name "<git_user_name>"` 与 `user.email "<git_user_email>"`。
    - 核对 `git -C <repo_root> config --local user.name` / `user.email` 与 `profile` 一致且**绝不使用全局公司邮箱**；核对 `gh auth status` 当前登录账号与目标 `owner` 一致。
-2. 向用户出具**「上传前审核回执」**：包含投放模式（合集仓新建 / 更新 / 独立新仓）、目录路径、变更文件清单、自动化隐私体检结论（含加载的拦截规则数与 0 阻断结果）、人工复核确认、沙箱实装结果及提交身份。
+2. 向用户出具**「上传前审核回执」**，必须包含：
+   - 投放模式（合集仓新建 / 更新 / 独立新仓）、目录路径与变更文件清单；
+   - **完全脱敏终审结论**：机器扫描退出码与生效规则数（0 阻断）、待推送历史提交扫描条数与结果、外部域名清单核验结论、非文本文件核验结论及语境敏感项复核结论；
+   - 沙箱实装结果与 Git 提交身份。
 3. **提交、建仓与推送门禁**：
    - 每次提交与推送前须按 `push_policy`（默认 `confirm_diff`）或新建独立仓库规则**暂停等待用户明确确认**，获批后再执行：
-     - 已有远端合集仓：`git add` → `git commit` → 复检 `git log -1 --format='%ae'` 非公司邮箱 → `git push`
-     - 独立新仓：`git add` → `git commit` → 复检提交邮箱 → `gh repo create <owner>/<new-repo> --<public|private> --source=<repo_root> --remote=origin --push`
+     - 已有远端合集仓：`git add` → `git commit` → 复检 `git log -1 --format='%ae'` 非公司邮箱并重跑 `audit_bundle.py` → `git push`
+     - 独立新仓：`git add` → `git commit` → 复检提交邮箱并重跑 `audit_bundle.py` → `gh repo create <owner>/<new-repo> --<public|private> --source=<repo_root> --remote=origin --push`
 
-**完成标准**：审核回执基于真实命令输出；严禁跳过审核、严禁使用公司邮箱提交、未经授权不推送远端。
+**完成标准**：审核回执基于真实命令输出；严禁跳过完全脱敏终审、严禁使用公司邮箱提交、未经授权不推送远端。

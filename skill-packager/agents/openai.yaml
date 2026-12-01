@@ -1,0 +1,7 @@
+interface:
+  display_name: "Skill Packager"
+  short_description: "打包发布或更新本地 Skill / 工作流到 GitHub 复用仓库"
+  default_prompt: "Use $skill-packager to package and publish a local skill or workflow to GitHub."
+
+policy:
+  allow_implicit_invocation: false

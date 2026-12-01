@@ -5,11 +5,12 @@
 1. 符号链接（防止逃逸扫描或提交悬空软链）
 2. 必备文件（根 README.md、.gitignore；扁平合集仓子目录专属 README.md）与未替换 {{...}} 占位符
 3. 自包含 Skill 目录结构、SKILL.md frontmatter 规范与命名/长度约束
-4. 密钥 / Token / 数据库连接串 / 私钥 / Cookie-Session 凭据及敏感文件（放行环境变量读取代码）
+4. 密钥 / Token / JWT / 通用 Webhook / 数据库与 URL 明文凭据 / 私钥 / Cookie-Session 及敏感文件（放行环境变量读取代码）
 5. 个人与公司隐私：本机绝对路径、个人/公司邮箱、手机号、RFC1918 内网 IP、内网域名、
-   自动载入 ~/.config/skill-packager/config.json 的 deny_regexes 以及本机用户名/全局 Git 邮箱特征
+   文件/目录路径名敏感词，以及自动载入 ~/.config/skill-packager/config.json 的 deny_regexes 与本机用户名/全局 Git 邮箱特征
 6. Markdown 相对链接越界（禁止逃出仓库根或当前 Skill 目录）与断链（跳过行内代码与围栏代码块）
-7. 可选 --check-git：核验仓库局部 Git 身份已配置且不落回全局公司邮箱
+7. 检测未清空单元格输出的 .ipynb 文件，并输出外部域名清单与非文本/二进制文件清单供人工终审
+8. 目标为 Git 仓库时默认启用局部提交身份核验与待推送历史提交（diff、commit message、author/committer、remote URL）扫描
 """
 
 from __future__ import annotations
@@ -28,6 +29,9 @@ TEXT_EXTENSIONS = {
     ".md", ".txt", ".sh", ".bash", ".zsh", ".ps1", ".py", ".js", ".ts", ".jsx", ".tsx",
     ".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".env", ".example",
     ".gitignore", ".xml", ".html", ".css", ".sql",
+    ".ipynb", ".csv", ".tsv", ".conf", ".properties", ".tf", ".tfvars",
+    ".graphql", ".proto", ".go", ".rs", ".java", ".rb", ".php", ".swift", ".kt",
+    ".c", ".h", ".cpp", ".hpp",
 }
 
 FORBIDDEN_DIR_NAMES = {
@@ -70,6 +74,22 @@ HIGH_CONF_SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         "硬编码 Cookie/Session 凭据",
         re.compile(r"(?i)\b(?:cookie|set-cookie)\s*:\s*[^\n]*(?:session|token|auth|sid|jwt)[^;\n]{8,}"),
     ),
+    ("JWT Token", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")),
+    (
+        "通用 Webhook URL 凭据",
+        re.compile(
+            r"https?://[^/\s\"'`<>)\]]+/[^\s\"'`<>)\]]*(?:webhook|bot/v\d+/hook)[^\s\"'`<>)\]]*"
+            r"(?:/[A-Za-z0-9_-]{12,}|[?&](?:key|token|access_token)=[A-Za-z0-9_-]{12,})",
+            re.IGNORECASE,
+        ),
+    ),
+    ("URL 内嵌明文凭据", re.compile(r"\bhttps?://[^:\s/]+:([^@\s/]{4,})@[A-Za-z0-9.-]+")),
+    (
+        "URL 参数明文密钥",
+        re.compile(
+            r"(?i)[?&](?:access_token|api_key|apikey|client_secret|secret_key|private_key|auth_token)=([A-Za-z0-9_\-.]{16,})"
+        ),
+    ),
 ]
 
 SECRET_ASSIGN_RE = re.compile(
@@ -99,6 +119,12 @@ SAFE_EMAIL_DOMAINS = {"example.com", "example.org", "example.net", "users.norepl
 
 # 中国大陆 11 位手机号（避开长数字串/时间戳）
 CN_PHONE_RE = re.compile(r"(?<![0-9A-Za-z_])(?:\+?86[-\s]?)?(1[3-9]\d{9})(?![0-9A-Za-z_])")
+
+# 外部 URL 域名提取（用于生成上传前外部域名终审清单）
+URL_HOST_RE = re.compile(r"https?://([^/\s\"'`<>)\]]+)", re.IGNORECASE)
+IGNORED_INVENTORY_HOSTS = {
+    "localhost", "127.0.0.1", "0.0.0.0", "example.com", "example.org", "example.net",
+}
 
 PRIVATE_IP_RE = re.compile(
     r"\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b"
@@ -199,6 +225,112 @@ def load_local_privacy_context(config_path: Path | None) -> tuple[dict, list[tup
     return cfg, auto_denies
 
 
+def extract_external_hosts(line: str) -> list[str]:
+    """提取文本行中的外部 URL 主机名（过滤占位符与标准示例域名）。"""
+    hosts: list[str] = []
+    for m in URL_HOST_RE.finditer(line):
+        raw_host = m.group(1).strip().rstrip(".,;:!?")
+        if not raw_host:
+            continue
+        if "@" in raw_host:
+            raw_host = raw_host.rsplit("@", 1)[1]
+        if ":" in raw_host and not raw_host.startswith("["):
+            raw_host = raw_host.split(":", 1)[0]
+        host = raw_host.lower().strip(".")
+        if not host or "." not in host:
+            continue
+        if any(ch in host for ch in ("<", ">", "{", "}", "$", "*", "\\", "[", "]")):
+            continue
+        if host in IGNORED_INVENTORY_HOSTS or host.endswith((".example.com", ".example.org", ".example.net")):
+            continue
+        hosts.append(host)
+    return hosts
+
+
+def scan_sensitive_line(
+    line: str,
+    location: str,
+    compiled_deny: list[tuple[str, str, re.Pattern[str]]],
+) -> list[str]:
+    """统一执行单行脱敏扫描（供工作区文本文件与待推送 Git 历史共用）。"""
+    hits: list[str] = []
+
+    secret_hit = False
+    for label, pattern in HIGH_CONF_SECRET_PATTERNS:
+        m = pattern.search(line)
+        if m:
+            matched = m.group(1) if m.lastindex else m.group(0)
+            if PLACEHOLDER_LITERAL_RE.match(matched) or "<" in matched or "{{" in matched:
+                continue
+            hits.append(f"疑似泄露 {label}: {location}（已隐藏明文，请核对并脱敏）")
+            secret_hit = True
+            break
+
+    if not secret_hit:
+        am = SECRET_ASSIGN_RE.search(line)
+        if am:
+            literal = extract_assigned_secret_literal(am.group(2))
+            if literal is not None:
+                hits.append(
+                    f"疑似明文凭据赋值 ({am.group(1)}): {location}（已隐藏明文，请核对并脱敏）"
+                )
+
+    for source, _raw_re, pat in compiled_deny:
+        if pat.search(line):
+            hits.append(f"命中隐私/公司信息拦截 [{source}]: {location}（已隐藏明文，请清除）")
+            break
+
+    for label, pattern in ABS_PATH_PATTERNS:
+        for m in pattern.finditer(line):
+            hit = m.group(0)
+            if any(tok in hit for tok in ("<", "{{", "YOUR_", "example")):
+                continue
+            hits.append(f"发现硬编码{label}（严禁上传本机路径）: {location} -> {hit}")
+
+    for em in EMAIL_RE.finditer(line):
+        domain = em.group(1).lower()
+        if domain in SAFE_EMAIL_DOMAINS:
+            continue
+        hits.append(f"发现个人/公司邮箱（严禁上传）: {location} -> *@{domain}")
+        break
+
+    if CN_PHONE_RE.search(line):
+        hits.append(f"疑似发现个人手机号（严禁上传）: {location}（已隐藏明文）")
+
+    if PRIVATE_IP_RE.search(line):
+        hits.append(f"发现 RFC1918 内网 IP（严禁上传）: {location}")
+
+    ih = INTRANET_HOST_RE.search(line)
+    if ih:
+        hits.append(f"发现内网域名（严禁上传）: {location} -> {ih.group(0)}")
+
+    return hits
+
+
+def _is_disallowed_identity(email: str, name: str, cfg: dict, global_email: str) -> str | None:
+    profile = cfg.get("profile", {}) if isinstance(cfg, dict) else {}
+    expected_email = str(profile.get("git_user_email", "") or "").strip()
+
+    if global_email and global_email != expected_email:
+        g_domain = global_email.split("@", 1)[1].lower() if "@" in global_email else ""
+        e_domain = email.split("@", 1)[1].lower() if "@" in email else ""
+        if email == global_email or (g_domain and g_domain not in SAFE_EMAIL_DOMAINS and e_domain == g_domain):
+            return "疑似使用全局公司邮箱或公司域名"
+
+    if expected_email and email == expected_email:
+        return None
+
+    for raw in list(profile.get("deny_regexes", []) or []):
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        try:
+            if re.search(raw, email, re.IGNORECASE) or re.search(raw, name, re.IGNORECASE):
+                return f"命中禁止正则 '{raw}'"
+        except re.error:
+            pass
+    return None
+
+
 def check_git_identity(root: Path, cfg: dict) -> list[str]:
     """核验目标 Git 仓库已显式设置局部个人身份，防止落回全局公司邮箱。"""
     issues: list[str] = []
@@ -221,24 +353,85 @@ def check_git_identity(root: Path, cfg: dict) -> list[str]:
         issues.append(f"Git 局部 user.name ({local_name}) 与本机配置 ({expected_name}) 不一致")
     if expected_email and local_email != expected_email:
         issues.append(f"Git 局部 user.email ({local_email}) 与本机配置 ({expected_email}) 不一致")
-    if global_email and global_email != expected_email:
-        g_domain = global_email.split("@", 1)[1].lower() if "@" in global_email else ""
-        l_domain = local_email.split("@", 1)[1].lower() if "@" in local_email else ""
-        if local_email == global_email or (g_domain and g_domain not in SAFE_EMAIL_DOMAINS and l_domain == g_domain):
-            issues.append("Git 局部 user.email 疑似仍在使用全局公司邮箱或公司域名，严禁提交")
 
-    # 若未配置个人 profile.git_user_email，则用 deny_regexes 兜底拦截局部提交身份
-    if not expected_email:
-        for raw in list(profile.get("deny_regexes", []) or []):
-            if not isinstance(raw, str) or not raw.strip():
-                continue
-            try:
-                if re.search(raw, local_email, re.IGNORECASE) or re.search(raw, local_name, re.IGNORECASE):
-                    issues.append(f"Git 局部提交身份命中禁止正则 '{raw}'，严禁使用公司或受限身份提交")
-            except re.error:
-                pass
+    reason = _is_disallowed_identity(local_email, local_name, cfg, global_email)
+    if reason:
+        issues.append(f"Git 局部提交身份异常（{reason}），严禁使用公司或受限身份提交")
 
     return issues
+
+
+def check_git_history(
+    root: Path,
+    cfg: dict,
+    compiled_deny: list[tuple[str, str, re.Pattern[str]]],
+    max_commits: int = 200,
+) -> tuple[list[str], list[str], int]:
+    """扫描待推送 Git 历史提交（author/committer 邮箱、commit message、diff 新增行）与 remote URL。"""
+    blockers: list[str] = []
+    warnings: list[str] = []
+    if not (root / ".git").exists():
+        return blockers, warnings, 0
+
+    remotes = run_git(["remote", "-v"], cwd=root)
+    for rline in remotes.splitlines():
+        if re.search(r"https?://[^:\s/]+:[^@\s/]+@", rline) or re.search(r"\b(?:ghp|gho|github_pat)_[A-Za-z0-9_]+", rline):
+            blockers.append("git remote URL 中疑似包含明文 Token 或密码，请清除后再推送")
+            break
+
+    if not run_git(["rev-parse", "--verify", "HEAD"], cwd=root):
+        return blockers, warnings, 0
+
+    upstream = run_git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], cwd=root)
+    rev_spec = f"{upstream}..HEAD" if upstream else "HEAD"
+    rev_output = run_git(["rev-list", f"--max-count={max_commits + 1}", rev_spec], cwd=root)
+    commits = [c.strip() for c in rev_output.splitlines() if c.strip()]
+    if len(commits) > max_commits:
+        warnings.append(f"待推送历史提交超过 {max_commits} 条，仅自动扫描最近 {max_commits} 条，请人工抽检更早提交")
+        commits = commits[:max_commits]
+
+    if not commits:
+        return blockers, warnings, 0
+
+    global_email = run_git(["config", "--global", "user.email"])
+    for sha in commits:
+        short_sha = sha[:8]
+        meta = run_git(["show", "-s", "--format=%an%x1f%ae%x1f%cn%x1f%ce%x1f%B", sha], cwd=root)
+        parts = meta.split("\x1f", 4)
+        if len(parts) == 5:
+            an, ae, cn, ce, msg = parts
+            for role, name, email in (("author", an, ae), ("committer", cn, ce)):
+                reason = _is_disallowed_identity(email, name, cfg, global_email)
+                if reason:
+                    blockers.append(
+                        f"待推送 Git 历史提交 {short_sha} 的 {role} 身份异常（{reason}），请重写历史后再推送"
+                    )
+            for idx, mline in enumerate(msg.splitlines(), start=1):
+                if mline.strip():
+                    blockers.extend(
+                        scan_sensitive_line(mline, f"git-commit:{short_sha}(message:{idx})", compiled_deny)
+                    )
+
+        patch = run_git(["show", "--format=", "--unified=0", "--no-color", sha], cwd=root)
+        cur_file = "<unknown>"
+        diff_hits_for_commit = 0
+        for pline in patch.splitlines():
+            if pline.startswith("+++ b/"):
+                cur_file = pline[6:]
+                continue
+            if pline.startswith("+") and not pline.startswith("+++"):
+                added = pline[1:]
+                line_hits = scan_sensitive_line(added, f"git-history:{short_sha}:{cur_file}", compiled_deny)
+                if line_hits:
+                    blockers.extend(line_hits)
+                    diff_hits_for_commit += len(line_hits)
+                    if diff_hits_for_commit >= 20:
+                        blockers.append(
+                            f"待推送 Git 历史提交 {short_sha} 敏感命中过多（已截断），请彻底清理历史后再推送"
+                        )
+                        break
+
+    return blockers, warnings, len(commits)
 
 
 def is_text_file(path: Path) -> bool:
@@ -350,6 +543,8 @@ def extract_assigned_secret_literal(raw_rhs: str) -> str | None:
         return None
     if "{{" in val and "}}" in val:
         return None
+    if val.startswith("[") and "]" in val:
+        return None
     return val
 
 
@@ -374,10 +569,19 @@ def audit_bundle(
     config_path: Path | None = None,
     use_local_config: bool = True,
     check_git: bool = False,
-) -> tuple[list[str], list[str], dict[str, int | str]]:
+    check_history: bool = False,
+) -> tuple[list[str], list[str], dict[str, object]]:
     blockers: list[str] = []
     warnings: list[str] = []
-    stats: dict[str, int | str] = {"files": 0, "skills": 0, "layout": "flat", "privacy_rules": 0}
+    stats: dict[str, object] = {
+        "files": 0,
+        "skills": 0,
+        "layout": "flat",
+        "privacy_rules": 0,
+        "history_commits": 0,
+        "external_domains": [],
+        "binary_files": [],
+    }
 
     if not root.exists() or not root.is_dir():
         blockers.append(f"目标路径不存在或不是目录: {root}")
@@ -403,8 +607,22 @@ def audit_bundle(
             blockers.append(f"无效的禁止正则 '{raw_re}' ({source}): {exc}")
     stats["privacy_rules"] = len(compiled_deny)
 
+    has_custom_deny = any(
+        src in {"本机配置 deny_regexes", "命令行 --deny-regex"} for src, _, _ in compiled_deny
+    )
+    if use_local_config and not has_custom_deny:
+        warnings.append(
+            "未检测到自定义公司/个人屏蔽词（config.json deny_regexes 或 --deny-regex），建议补充公司名、内部域名或姓名特征以防漏检"
+        )
+
     if check_git:
         blockers.extend(check_git_identity(root, cfg))
+
+    if check_history:
+        hist_blockers, hist_warnings, scanned_commits = check_git_history(root, cfg, compiled_deny)
+        blockers.extend(hist_blockers)
+        warnings.extend(hist_warnings)
+        stats["history_commits"] = scanned_commits
 
     # 1. 根目录必备文件
     readme_path = root / "README.md"
@@ -522,6 +740,8 @@ def audit_bundle(
     # 3. 全仓库遍历（不跟随软链，个人/公司隐私默认全部阻断）
     max_bytes = int(max_file_mb * 1024 * 1024)
     referenced_env_vars: set[str] = set()
+    external_domains: set[str] = set()
+    binary_files: list[str] = []
     root_resolved = root.resolve()
 
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
@@ -532,6 +752,11 @@ def audit_bundle(
 
         for d in list(dirnames):
             full_d = cur_dir / d
+            rel_d_str = str((rel_dir / d) if str(rel_dir) != "." else Path(d))
+            for source, _raw_re, pat in compiled_deny:
+                if pat.search(rel_d_str):
+                    blockers.append(f"目录名命中隐私/公司信息拦截 [{source}]: {rel_d_str}")
+                    break
             if full_d.is_symlink():
                 if full_d not in reported_symlink_dirs:
                     blockers.append(f"检测到符号链接目录（请展开为实体文件或删除）: {rel_dir / d}")
@@ -544,7 +769,13 @@ def audit_bundle(
         for fname in filenames:
             fpath = cur_dir / fname
             rel_path = fpath.relative_to(root)
+            rel_path_str = str(rel_path)
             stats["files"] = int(stats["files"]) + 1
+
+            for source, _raw_re, pat in compiled_deny:
+                if pat.search(rel_path_str):
+                    blockers.append(f"文件名命中隐私/公司信息拦截 [{source}]: {rel_path_str}")
+                    break
 
             if fpath.is_symlink():
                 blockers.append(f"检测到符号链接文件（请展开为实体文件或删除）: {rel_path}")
@@ -567,6 +798,7 @@ def audit_bundle(
                 warnings.append(f"文件体积超过 {max_file_mb:.1f}MB ({fsize / 1024 / 1024:.2f}MB): {rel_path}")
 
             if not is_text_file(fpath):
+                binary_files.append(rel_path_str)
                 continue
 
             try:
@@ -578,6 +810,14 @@ def audit_bundle(
                 warnings.append(f"Shell 脚本缺少可执行权限 (建议 chmod +x): {rel_path}")
             elif fpath.suffix == ".py" and content.startswith("#!") and not os.access(fpath, os.X_OK):
                 warnings.append(f"带 shebang 的 Python 脚本缺少可执行权限 (建议 chmod +x): {rel_path}")
+            elif fpath.suffix.lower() == ".ipynb":
+                try:
+                    nb_data = json.loads(content)
+                    cells = nb_data.get("cells", []) if isinstance(nb_data, dict) else []
+                    if any(isinstance(c, dict) and c.get("outputs") for c in cells):
+                        warnings.append(f"Notebook 含未清空的单元格输出（可能残留运行结果/环境信息，建议清空）: {rel_path}")
+                except json.JSONDecodeError:
+                    pass
 
             enclosing_skill_dir: Path | None = None
             fpath_resolved = fpath.resolve()
@@ -617,57 +857,9 @@ def audit_bundle(
                     for m in TEMPLATE_PLACEHOLDER_RE.finditer(line):
                         blockers.append(f"发现未替换模板占位符 {m.group(0)}: {rel_path}:{lineno}")
 
-                secret_hit = False
-                for label, pattern in HIGH_CONF_SECRET_PATTERNS:
-                    m = pattern.search(line)
-                    if m:
-                        matched = m.group(1) if m.lastindex else m.group(0)
-                        if PLACEHOLDER_LITERAL_RE.match(matched) or "<" in matched or "{{" in matched:
-                            continue
-                        blockers.append(f"疑似泄露 {label}: {rel_path}:{lineno}（已隐藏明文，请核对并脱敏）")
-                        secret_hit = True
-                        break
-
-                if not secret_hit:
-                    am = SECRET_ASSIGN_RE.search(line)
-                    if am:
-                        literal = extract_assigned_secret_literal(am.group(2))
-                        if literal is not None:
-                            blockers.append(
-                                f"疑似明文凭据赋值 ({am.group(1)}): {rel_path}:{lineno}（已隐藏明文，请核对并脱敏）"
-                            )
-
-                # 个人/公司隐私自定义与自动拦截规则（一律阻断）
-                for source, raw_re, pat in compiled_deny:
-                    if pat.search(line):
-                        blockers.append(f"命中隐私/公司信息拦截 [{source}]: {rel_path}:{lineno}（已隐藏明文，请清除）")
-                        break
-
-                # 本机绝对路径一律阻断（防止泄露用户名与本机结构）
-                for label, pattern in ABS_PATH_PATTERNS:
-                    for m in pattern.finditer(line):
-                        hit = m.group(0)
-                        if any(tok in hit for tok in ("<", "{{", "YOUR_", "example")):
-                            continue
-                        blockers.append(f"发现硬编码{label}（严禁上传本机路径）: {rel_path}:{lineno} -> {hit}")
-
-                # 个人/公司邮箱、手机号、RFC1918 内网 IP、内网域名一律阻断
-                for em in EMAIL_RE.finditer(line):
-                    domain = em.group(1).lower()
-                    if domain in SAFE_EMAIL_DOMAINS:
-                        continue
-                    blockers.append(f"发现个人/公司邮箱（严禁上传）: {rel_path}:{lineno} -> *@{domain}")
-                    break
-
-                if CN_PHONE_RE.search(line):
-                    blockers.append(f"疑似发现个人手机号（严禁上传）: {rel_path}:{lineno}（已隐藏明文）")
-
-                if PRIVATE_IP_RE.search(line):
-                    blockers.append(f"发现 RFC1918 内网 IP（严禁上传）: {rel_path}:{lineno}")
-
-                ih = INTRANET_HOST_RE.search(line)
-                if ih:
-                    blockers.append(f"发现内网域名（严禁上传）: {rel_path}:{lineno} -> {ih.group(0)}")
+                blockers.extend(scan_sensitive_line(line, f"{rel_path}:{lineno}", compiled_deny))
+                for host in extract_external_hosts(line):
+                    external_domains.add(host)
 
                 if fpath.suffix.lower() == ".md" and not in_code_block:
                     cleaned_line = INLINE_CODE_RE.sub("", line)
@@ -704,6 +896,14 @@ def audit_bundle(
             if var_name not in combined_readme:
                 warnings.append(f"脚本引用了环境变量 `{var_name}`，但 README.md 未说明，建议补充到前置条件")
 
+    if binary_files:
+        warnings.append(
+            f"检测到 {len(binary_files)} 个非文本/二进制文件（无法正则扫描），上传前请人工逐个核验截图画面与元数据"
+        )
+
+    stats["external_domains"] = sorted(external_domains)
+    stats["binary_files"] = sorted(binary_files)
+
     return blockers, warnings, stats
 
 
@@ -713,7 +913,13 @@ def main() -> int:
     parser.add_argument("--max-file-mb", type=float, default=5.0, help="单文件体积告警阈值(MB)，默认 5.0")
     parser.add_argument("--public", action="store_true", help="公开仓库标记（所有隐私项默认已按最高严格度阻断）")
     parser.add_argument("--allow-empty", action="store_true", help="允许初始空骨架（尚无 Skill 目录）通过检查")
-    parser.add_argument("--check-git", action="store_true", help="同时核验 Git 仓库局部提交身份，防止落回全局公司邮箱")
+    parser.add_argument("--check-git", action="store_true", help="核验 Git 局部提交身份（目标含 .git 时默认自动启用）")
+    parser.add_argument(
+        "--check-history",
+        action="store_true",
+        help="扫描待推送 Git 历史提交与 remote URL（目标含 .git 时默认自动启用）",
+    )
+    parser.add_argument("--skip-git", action="store_true", help="跳过 Git 身份与历史提交检查（仅用于隔离测试）")
     parser.add_argument(
         "--config",
         default=str(Path.home() / ".config" / "skill-packager" / "config.json"),
@@ -735,6 +941,10 @@ def main() -> int:
     args = parser.parse_args()
 
     root = Path(args.bundle_dir).expanduser().resolve()
+    is_git_repo = (root / ".git").exists()
+    do_check_git = False if args.skip_git else (args.check_git or is_git_repo)
+    do_check_history = False if args.skip_git else (args.check_history or is_git_repo)
+
     cfg_path = None if args.no_local_config else Path(args.config).expanduser()
     blockers, warnings, stats = audit_bundle(
         root,
@@ -745,13 +955,31 @@ def main() -> int:
         allow_empty=args.allow_empty,
         config_path=cfg_path,
         use_local_config=not args.no_local_config,
-        check_git=args.check_git,
+        check_git=do_check_git,
+        check_history=do_check_history,
     )
 
-    mode_label = "严格隐私审核模式" + (" + Git身份核验" if args.check_git else "")
+    mode_parts = ["严格隐私审核模式"]
+    if do_check_git:
+        mode_parts.append("Git身份核验")
+    if do_check_history:
+        mode_parts.append("待推送历史扫描")
+    mode_label = " + ".join(mode_parts)
+
+    ext_domains = stats.get("external_domains", [])
+    bin_files = stats.get("binary_files", [])
+    hist_commits = int(stats.get("history_commits", 0))
+
     print(f"=== Skill 上传前审核报告 [{mode_label} | 布局: {stats['layout']}]: {root} ===")
-    print(f"扫描文件: {stats['files']} 个 | 发现 Skill: {stats['skills']} 个 | 生效隐私拦截规则: {stats['privacy_rules']} 条")
-    print(f"阻断项: {len(blockers)} | 告警项: {len(warnings)}")
+    print(
+        f"扫描文件: {stats['files']} 个 | 发现 Skill: {stats['skills']} 个 | "
+        f"生效隐私拦截规则: {stats['privacy_rules']} 条"
+        + (f" | 扫描待推送提交: {hist_commits} 条" if do_check_history else "")
+    )
+    print(
+        f"阻断项: {len(blockers)} | 告警项: {len(warnings)} | "
+        f"外部域名: {len(ext_domains)} 个 | 非文本文件: {len(bin_files)} 个"
+    )
 
     if blockers:
         print("\n[阻断项 - 严禁上传，必须全部修复]")
@@ -763,10 +991,20 @@ def main() -> int:
         for i, item in enumerate(warnings, start=1):
             print(f"  {i}. {item}")
 
+    if ext_domains:
+        print("\n[外部域名清单 - 上传前请逐个确认均为公开合法域名]")
+        for domain in ext_domains:
+            print(f"  - {domain}")
+
+    if bin_files:
+        print("\n[非文本/二进制文件清单 - 无法正则扫描，请人工核验截图与元数据]")
+        for bf in bin_files:
+            print(f"  - {bf}")
+
     if not blockers and not warnings:
-        print("\n审核通过：0 阻断项，0 告警项（未发现个人/公司隐私与合规问题）。")
+        print("\n审核通过：0 阻断项，0 告警项（请结合上方清单完成完全脱敏终审）。")
     elif not blockers:
-        print("\n审核结论：0 阻断项，确认上述告警项后可进入人工 Diff 复核。")
+        print("\n审核结论：0 阻断项，确认上述告警项与清单后可进入完全脱敏终审与发布确认。")
 
     return 1 if blockers else 0
 
