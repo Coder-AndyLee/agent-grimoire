@@ -67,10 +67,10 @@ description: 在同一局域网内配置跨平台（Windows/macOS/Linux）键鼠
    - 切屏延迟：`enableSwitchDelay=true`、`switchDelay=25`（单位 ms；偏爱防误触可设为 `50–150`，追求瞬切可将 `enableSwitchDelay=false`）。
    - 指针锁定：保持 `disableLockToComputer=false`，默认按 `Scroll Lock` 键一键锁定/解锁指针在当前屏；无物理 `Scroll Lock` 键时在 GUI「配置 → 热键」新增 `lockCursorToScreen(toggle)` 绑定。
    - 剪贴板共享：`enableClipboard=true`、`clipboardSize=16`（单位 MB；默认 3 MB 对高清截图偏小，16 MB 兼顾截图与过屏流畅度，过大图片会导致切屏顿挫）。
-5. **开机静默常驻与固定 IP 建议**：
-   - Windows 后台服务 `Deskflow`（`deskflow-daemon.exe`）默认开机自启，但需由登录后的 GUI 传入用户配置路径；在 `[gui]` 段设 `autoHide=true` 并将 `deskflow.exe` 加入当前用户登录启动项即可实现开机静默收托盘常驻。
-   - 休眠恢复优先依赖 v1.27+ 内置保活；仅在实测休眠唤醒频繁死链时开启 `enableHeartbeat=true`。
-   - 若主控机为 DHCP 动态获取，提示用户在路由器后台将主控机 MAC 绑定为静态局域网 IP。
+5. **双端开机自启与防 IP 变动**：
+   - **Windows**：后台服务 `Deskflow`（`deskflow-daemon.exe`）默认自启，但需登录后的 GUI 传入用户配置；在 `[gui]` 段设 `autoHide=true` 并将 `deskflow.exe` 加入当前用户登录启动项即可开机静默收托盘常驻。
+   - **macOS**：将 `/Applications/Deskflow.app` 加入登录项（`System Events` 或系统设置登录项），配合 `startCoreWithGui=true` 解锁进桌面即自动重连（向用户注明开机输密码界面受 macOS 安全限制暂不可接管）。
+   - **休眠与防变 IP**：休眠恢复优先依赖 v1.27+ 内置保活（仅频繁死链时再开 `enableHeartbeat=true`）；主控机为 DHCP 时，可路由器绑定静态 IP，或免登路由器将客户端 `remoteHost` 设为 `<主控机名>.local` 走 mDNS 自动跟进（须保留 `.local` 后缀，防 TUN 代理将裸主机名劫持到 `198.18.x.x`）。
 
 **完成标准**：配置写入后启动 GUI 触发 `deskflow-core` 重载，确认核心进程 PID 更新、TCP `24800` 恢复 `Established` 且回读配置文件未被覆写。
 

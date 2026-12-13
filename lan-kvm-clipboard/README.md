@@ -73,9 +73,10 @@
    switchDelay=25          # 单位 ms；防误触可设 50~150，想要瞬切设 enableSwitchDelay=false
    ```
    - **防跑偏锁屏**：默认按键盘 **`Scroll Lock`** 可一键把光标锁在当前屏幕（玩游戏/全屏看视频很实用），再按一次解锁。
-4. **开机静默常驻 & 固定 IP**：
-   - Windows 端 `[gui]` 段加 `autoHide=true`，并把 `deskflow.exe` 快捷方式放进 `shell:startup` 启动目录，开机自动缩进托盘运行。
-   - 建议在路由器后台将主控机 MAC 绑定为固定局域网 IP，防止路由器重启换 IP 后断连。
+4. **双端开机自启 & 防 IP 变动**：
+   - **Windows 端**：`[gui]` 段加 `autoHide=true`，将 `deskflow.exe` 快捷方式放进 `shell:startup`，开机自动缩进托盘。
+   - **macOS 端**：将 `/Applications/Deskflow.app` 加入「系统设置 → 通用 → 登录项与扩展」，配合 `startCoreWithGui=true` 解锁进桌面即自动重连（开机输密码界面受系统限制暂不可接管）。
+   - **防 DHCP 换 IP**：在路由器后台将主控机 MAC 绑定固定局域网 IP；或免登路由器，将客户端 `remoteHost` 改为 `<主控机名>.local` 走局域网 mDNS 自动跟进 IP（须保留 `.local`，避免裸主机名被 TUN 代理劫持为 `198.18.x.x`）。
 
 ### 第 4 步：macOS 端鼠标侧键与中键手势（Deskflow + Hammerspoon，免费开源）
 

@@ -1,11 +1,11 @@
 # Deskflow macOS 客户端脱敏配置模板
 # 实际路径：~/Library/Deskflow/Deskflow.conf
 # 使用前请先彻底退出 Deskflow GUI，备份原文件后再替换下列占位符：
-#   <SERVER_LAN_IP>   -> 主控机（Server）的局域网 IPv4 地址，例如 192.168.x.x
+#   <SERVER_HOST>     -> 主控机局域网 IPv4（如 192.168.x.x）或 <主控机名>.local（免路由器绑 IP；须带 .local 防代理劫持）
 #   <MAC_SCREEN_NAME> -> 本机在服务端网格中填写的屏幕名（区分大小写）
 
 [client]
-remoteHost=<SERVER_LAN_IP>
+remoteHost=<SERVER_HOST>
 # 关闭跨平台键盘语言自动同步，避免 Windows 中文布局导致 Mac 弹窗或输入法串切
 languageSync=false
 
