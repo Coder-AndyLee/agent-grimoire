@@ -1,4 +1,6 @@
 # 双模型单页任务交接模板（路径均相对单曲根目录）
+# 原则：锁定范围与可改白名单以 locks_ref 指向的 locks.yaml 为唯一真相源，本文件严禁重复书写锁定明细以防双源漂移。
+
 task_id: chorus-arrangement-v2
 task_type: arrangement_revision   # independent_melody | arrangement_revision | independent_review
 base_version: v1
@@ -8,27 +10,19 @@ inputs:
   lyrics: lyrics/original.md
   midi: midi/v1.mid
   reference: renders/v1.wav
-  constraints: specs/locks-v1.yaml
-
-locked:
-  - lyrics
-  - vocal_melody
-  - tempo_map
-  - time_signature
-
-editable:
-  section: last_two_lines
-  tracks: [drums, bass, strings]
+  locks_ref: specs/locks-v1.yaml          # 唯一锁定契约（含 track_roles / sections / policy: default_deny / editable）
+  lyric_map_ref: specs/lyric-map-v1.yaml  # 逐字词谱坐标锚点
 
 outputs:
-  - candidates/v2/chorus-v2.mid
-  - candidates/v2/chorus-v2.wav
-  - specs/lock-diff-v2.md
-  - candidates/v2/review.md
+  candidate_midi: candidates/v2/chorus-v2.mid
+  matched_wav: candidates/v2/chorus-v2-matched.wav   # 响度匹配版（与 v1 对听，-18 LUFS，差 <= 0.5 LU）
+  raw_wav: candidates/v2/chorus-v2-raw.wav           # 原始动态响度版（保留力量抬升，防响度归一化抹平动态）
+  lock_diff_report: specs/lock-diff-v2.md
+  review_note: candidates/v2/review.md
 
 validation:
-  - locked_events_unchanged_lossless
+  - default_deny_lock_check_pass          # verify_lock.py 返回退出码 0（严禁目测宣布 PASS）
   - aligned_tracks
-  - no_clipping
-  - integrated_lufs_matched
-  - baseline_preserved
+  - true_peak_below_minus_1_dbtp          # 真峰值 <= -1 dBTP（超峰整体降增益，不硬限幅）
+  - integrated_lufs_matched_within_0_5    # 目标 -18 LUFS，对比差值 <= 0.5 LU
+  - baseline_and_candidates_preserved     # v1 基线与历史 candidates/ 均不得覆盖或删除

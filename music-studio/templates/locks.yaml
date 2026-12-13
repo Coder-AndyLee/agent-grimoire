@@ -1,0 +1,73 @@
+# 旋律与编曲锁定契约模板（单一真相源）
+# 落盘位置：<MUSIC_STUDIO_HOME>/songs/<song-id>/specs/locks-v1.yaml
+# 规则：采用「默认拒绝（default_deny）」——凡未列入 editable 的轨道、段落及全局元事件，均须保持零差异。
+
+schema_version: 1
+base_version: v1
+base_midi: midi/v1.mid
+lyric_map: specs/lyric-map-v1.yaml
+
+# 参考基准（仅作说明；跨 TPQ 比对时由校验器用精确分数拍无损换算，禁止浮点量化）
+time_reference:
+  ticks_per_beat: 480
+  time_signature: "4/4"
+  tempo_bpm: 84
+
+# 标准轨道角色枚举（所有 MIDI 轨道名/配置均须映射到以下之一）
+# 允许值：vocal_melody | piano | bass | drums | guitar | strings | pad | counter_melody | other
+track_roles:
+  - track_index: 1
+    track_name: "01_vocal_melody"
+    role: vocal_melody
+    channel: 0
+  - track_index: 2
+    track_name: "02_piano"
+    role: piano
+    channel: 1
+  - track_index: 3
+    track_name: "03_bass"
+    role: bass
+    channel: 2
+  - track_index: 4
+    track_name: "04_drums"
+    role: drums
+    channel: 9   # General MIDI 标准鼓通道（0-based = 9，对应 DAW 第 10 通道）
+
+# 段落坐标映射（1-based 小节:拍，左闭右开 [start, end)；tick 字段可选，作为无损复核锚点）
+sections:
+  chorus_full:
+    label: "副歌全段"
+    bar_start: "1:1"
+    bar_end: "17:1"
+  first_two_lines:
+    label: "前两句"
+    bar_start: "1:1"
+    bar_end: "9:1"
+  last_two_lines:
+    label: "最后两句"
+    bar_start: "9:1"
+    bar_end: "17:1"
+
+# 锁定策略：默认拒绝（除 editable 明确授权范围外，任何轨道、段落、新增轨或全局元事件改动均判 FAIL）
+policy: default_deny
+
+# 全局必锁项（除非显式移入 editable.global_allow，否则必须逐 tick 零差异）
+locked_global:
+  - tempo_map
+  - time_signature
+  - key_signature
+
+# 强制全段锁定的轨道与核对层级
+# check_level:
+#   notes_only  -> 比对 (start_tick, duration_ticks, pitch)
+#   expression  -> 额外比对 velocity / pitchwheel / CC1 / CC11 / CC64
+locked_tracks:
+  - role: vocal_melody
+    check_level: expression
+
+# 本次修改唯一允许变动的白名单（必须显式指定轨道角色 + 段落名称）
+editable:
+  tracks: [drums, bass, strings]
+  sections: [last_two_lines]
+  allow_new_tracks_with_roles: [strings]   # 仅允许在 editable 区间内新增指定角色轨；无新增时置空 []
+  global_allow: []

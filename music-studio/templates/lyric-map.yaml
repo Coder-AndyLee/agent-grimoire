@@ -1,0 +1,34 @@
+# 逐字歌词与主旋律音符映射模板
+# 落盘位置：<MUSIC_STUDIO_HOME>/songs/<song-id>/specs/lyric-map-v1.yaml
+# 用途：将原词逐字锚定到主旋律轨道的具体音符序号与精确整数 tick，供审听核对、防改词错位与后续人声合成导入。
+
+schema_version: 1
+version: v1
+lyrics_ref: lyrics/original.md
+midi_ref: midi/v1.mid
+melody_track_role: vocal_melody
+ticks_per_beat: 480
+
+# 每个乐句对应 locks.yaml 中的段落与小节范围；一字多音（转音）可在 note_indices 中列多个序号
+phrases:
+  - phrase_id: line-01
+    section: first_two_lines
+    bar_range: ["1:1", "5:1"]
+    text: "[TEST-ONLY] 示例第一句歌词"
+    entries:
+      - char: "示"
+        pinyin: "shi4"
+        note_indices: [0]
+        start_tick: 0
+        duration_ticks: 480
+        pitch: 64
+        breath_after: false
+        note: "起音落强拍，四声向下走向"
+      - char: "例"
+        pinyin: "li4"
+        note_indices: [1]
+        start_tick: 480
+        duration_ticks: 480
+        pitch: 62
+        breath_after: false
+        note: ""
