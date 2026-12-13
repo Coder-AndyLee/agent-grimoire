@@ -1,0 +1,34 @@
+# 双模型单页任务交接模板（路径均相对单曲根目录）
+task_id: chorus-arrangement-v2
+task_type: arrangement_revision   # independent_melody | arrangement_revision | independent_review
+base_version: v1
+goal: "最后两句更有力量，保持原词与主旋律不变"
+
+inputs:
+  lyrics: lyrics/original.md
+  midi: midi/v1.mid
+  reference: renders/v1.wav
+  constraints: specs/locks-v1.yaml
+
+locked:
+  - lyrics
+  - vocal_melody
+  - tempo_map
+  - time_signature
+
+editable:
+  section: last_two_lines
+  tracks: [drums, bass, strings]
+
+outputs:
+  - candidates/v2/chorus-v2.mid
+  - candidates/v2/chorus-v2.wav
+  - specs/lock-diff-v2.md
+  - candidates/v2/review.md
+
+validation:
+  - locked_events_unchanged_lossless
+  - aligned_tracks
+  - no_clipping
+  - integrated_lufs_matched
+  - baseline_preserved

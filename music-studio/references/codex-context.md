@@ -1,6 +1,6 @@
 # Music Studio｜Codex 侧讨论归档与跨设备交接
 
-[返回 Music Studio 孵化方案](./README.md) · 讨论日期 2026-12-13 · 阶段 `Incubating`
+[返回 Music Studio 设计规范](./design-spec.md) · 讨论日期 2026-12-13 · 阶段 `Incubating`
 
 **建议先由 Antigravity 承接日常对话，Codex 按需独立作曲、处理复杂编曲和复核，Logic Pro 负责最终制作。** 这个判断适用于 ChatGPT Plus 搭配 Google AI Ultra 的场景。谁当主对话与最后选谁写的旋律，是两个独立决定。
 
