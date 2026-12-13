@@ -1,6 +1,6 @@
 ---
 name: lan-kvm-clipboard
-description: 在同一局域网内配置跨平台（Windows/macOS/Linux）键鼠共享与剪贴板同步（以开源 Deskflow 为主、CrossPaste 为纯剪贴板备选）。用于安装双端软件、生成跨机交接 Prompt、配置 macOS 专属修饰键映射、关闭跨平台键盘语言同步、调优切屏延迟与剪贴板上限、以及排查防火墙/代理/DHCP 断连问题。
+description: 在同一局域网内配置跨平台（Windows/macOS/Linux）键鼠共享与剪贴板同步（以开源 Deskflow 为主、CrossPaste 为纯剪贴板备选），并在 macOS 被控机通过 Hammerspoon 映射跨屏鼠标侧键与中键手势。用于安装双端软件、生成跨机交接 Prompt、配置 macOS 专属修饰键映射、关闭跨平台键盘语言同步、部署脱敏客户端配置与 Hammerspoon 桌面切换手势、调优切屏延迟与剪贴板上限、以及排查防火墙/代理/DHCP 断连问题。
 ---
 
 # 跨设备键鼠控制与剪贴板同步（Deskflow）
@@ -15,8 +15,9 @@ description: 在同一局域网内配置跨平台（Windows/macOS/Linux）键鼠
 
 1. **确认方案**：
    - **键鼠 + 剪贴板一体化（默认首选）**：使用 [Deskflow](https://github.com/deskflow/deskflow)（TLS 局域网直连加密，无需云端，内置剪贴板同步）。
+   - **macOS 被控机跨屏鼠标侧键/中键手势（免费推荐）**：使用 **Deskflow + [Hammerspoon](https://github.com/Hammerspoon/hammerspoon)** 在 macOS 客户端本地接管虚拟鼠标事件（仅在 Deskflow 运行时生效，不影响主控机）。
    - **仅需剪贴板同步，或需传文件/剪贴板历史/OCR**：推荐 [CrossPaste](https://github.com/CrossPaste/crosspaste-desktop)。若与 Deskflow 共存，须将 Deskflow 的 `enableClipboard` 设为 `false`，避免双工具互抢剪贴板。
-   - **避坑提醒**：`Barrier` 已基本停更；微软 `Mouse without Borders` 不支持 macOS。
+   - **避坑提醒**：`Barrier` 已基本停更；微软 `Mouse without Borders` 不支持 macOS；**Mac Mouse Fix** 仅监听直连 Mac 的物理 HID 鼠标，无法捕获 Deskflow 注入的虚拟点击；Deskflow 服务端热键为跨屏全局拦截，勿将单机侧键/中键映射配在服务端。
 2. **只读采集主控机环境**（合并单次脚本）：
    - 获取主控机局域网 IPv4、主机名、网卡 MAC 地址、默认网关及 IP 分配方式（DHCP/静态）。
    - 检查本机代理/VPN/TUN 虚拟网卡与路由表，确认目标局域网网段走直连不进隧道。
@@ -54,7 +55,7 @@ description: 在同一局域网内配置跨平台（Windows/macOS/Linux）键鼠
 
 1. **定位与备份配置文件**：
    - Windows 主配置：`%APPDATA%\Deskflow\Deskflow.conf`（导出布局在 `C:\ProgramData\Deskflow\deskflow-server.conf`）。
-   - macOS 主配置：`~/Library/Deskflow/Deskflow.conf`。
+   - macOS 主配置：`~/Library/Deskflow/Deskflow.conf`（脱敏参考模板见 [`templates/deskflow-client-macos.conf.template`](./templates/deskflow-client-macos.conf.template)）。
    - 修改前备份原文件，并**先关闭 `deskflow` GUI 进程**（避免运行中的 Qt GUI 退出时覆写磁盘配置）。
 2. **macOS 专属修饰键映射（只改 `[computer_<Mac屏幕名>]`，不动 Windows 屏幕）**：
    - Deskflow v1.27+ 的 macOS 客户端中：`super`（及 `meta`）= Command (⌘)，`alt` = Option (⌥)，`ctrl` = Control (⌃)。
@@ -73,11 +74,28 @@ description: 在同一局域网内配置跨平台（Windows/macOS/Linux）键鼠
 
 **完成标准**：配置写入后启动 GUI 触发 `deskflow-core` 重载，确认核心进程 PID 更新、TCP `24800` 恢复 `Established` 且回读配置文件未被覆写。
 
-### 5. 隐私核查与收尾验收
+### 5. macOS 被控机鼠标侧键与中键手势（Deskflow + Hammerspoon，可选）
 
-1. **隐私核查要点**：Deskflow 全程仅在本地局域网内通过 TLS 加密通信，无云端账号与数据上报；唯一外部请求为 `[gui]` 中可选的更新检查（`enableUpdateCheck=true` 访问官方版本接口），追求零外联时可设为 `false`。
-2. **交付 4 项用户实测清单**：
+当鼠标插在主控机、macOS 作为 Deskflow Client 需要用中键和侧键替代触控板桌面/调度中心手势时执行本步骤（完整脱敏脚本见 [`templates/hammerspoon-deskflow-mouse.lua`](./templates/hammerspoon-deskflow-mouse.lua)）：
+
+1. **安装与校验 Hammerspoon**：
+   - 优先 `brew install --cask hammerspoon`；无 Homebrew 时从 GitHub Releases 下载官方 `Hammerspoon-*.zip`，核对官方 SHA256 与 `codesign --verify --deep --strict` 后移入 `/Applications/Hammerspoon.app`。
+2. **部署脱敏脚本（保护已有配置）**：
+   - 若 `~/.hammerspoon/init.lua` 不存在：复制 [`templates/hammerspoon-deskflow-mouse.lua`](./templates/hammerspoon-deskflow-mouse.lua) 为 `~/.hammerspoon/init.lua`。
+   - 若已存在 `~/.hammerspoon/init.lua`：先备份，将模板复制到 `~/.hammerspoon/deskflow-mouse.lua`，并在现有 `init.lua` 末尾追加 `require("deskflow-mouse")`。
+   - 脚本默认仅在 macOS 本地运行 Deskflow 时生效，映射：**按下滚轮（编号 2）→ 调度中心（`hs.spaces.toggleMissionControl()`）**、**下侧键（编号 3）→ 左桌面**、**上侧键（编号 4）→ 右桌面**（方向键须带 `{ctrl = true, fn = true}` 标志与约 30ms 按住间隔，避免被 macOS 忽略）。
+3. **授权与验证**：
+   - 引导用户在「系统设置 → 隐私与安全性 → 辅助功能」勾选 **Hammerspoon**，并重启/重载 Hammerspoon。
+   - 若鼠标上下侧键方向相反或按键编号不同，通过菜单栏 `🖱️` 开启「互换上下侧键」或「显示按键编号气泡（调试）」校准（刘海屏看不到图标时直接修改脚本顶部常量并重启 Hammerspoon）。
+
+**完成标准**：Hammerspoon 已加载脚本且获得辅助功能权限；从主控机滑屏到 macOS 后，中键可唤起/关闭调度中心、上下侧键可左右切换桌面，光标回到主控机时原机侧键与中键不受影响。
+
+### 6. 隐私核查与收尾验收
+
+1. **隐私核查要点**：Deskflow 全程仅在本地局域网内通过 TLS 加密通信，无云端账号与数据上报；唯一外部请求为 `[gui]` 中可选的更新检查（`enableUpdateCheck=true` 访问官方版本接口），追求零外联时可设为 `false`。提交或分享任何配置文件前，确认已清除真实局域网 IP、计算机名、本地用户名路径与日志。
+2. **交付 5 项用户实测清单**：
    - Mac 端复制粘贴与修饰键映射正常，且 Windows 本机快捷键不受影响。
    - Mac 端中英文输入法切换正常，无异常语言弹窗。
    - 鼠标贴边切屏延迟顺手，`Scroll Lock`（或自定义热键）锁定正常。
    - 跨机双向复制长文本与截图粘贴成功。
+   - （若启用 Hammerspoon）Mac 端中键调度中心与侧键切左右桌面正常，且主控机本地鼠标按键不受影响。

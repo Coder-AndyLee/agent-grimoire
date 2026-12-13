@@ -1,6 +1,6 @@
 # lan-kvm-clipboard
 
-> 用开源工具 **Deskflow** 一键搞定同一局域网内 Windows / macOS 跨设备键鼠共享与剪贴板同步，附可直接照做的 5 分钟手动配置速查指南与跨平台键位优化方案。
+> 用开源工具 **Deskflow** 一键搞定同一局域网内 Windows / macOS 跨设备键鼠共享与剪贴板同步，并配套 **Hammerspoon** 实现 macOS 端鼠标侧键/中键切换桌面与调度中心手势，附可直接照做的 5 分钟速查指南与脱敏配置模板。
 
 [← 返回仓库总目录](../README.md)
 
@@ -48,7 +48,7 @@
 
 > 修改配置文件前建议先**彻底退出 Deskflow 界面窗口**并备份原文件，改完后再重新打开，防止界面退出时把改动覆盖回去。
 > - Windows 配置文件：`%APPDATA%\Deskflow\Deskflow.conf`
-> - macOS 配置文件：`~/Library/Deskflow/Deskflow.conf`
+> - macOS 配置文件：`~/Library/Deskflow/Deskflow.conf`（可直接参考脱敏模板 [`templates/deskflow-client-macos.conf.template`](./templates/deskflow-client-macos.conf.template)）
 
 1. **Mac 专属键位映射**（仅改 Windows 端 `[computer_<MAC_SCREEN_NAME>]`，不影响 Windows 本机）：
    - **方案 A（贴近 Mac 键位位置，推荐）**：`Alt → Command (⌘)`、`Win → Option (⌥)`、`Ctrl → Control (⌃)`
@@ -77,7 +77,38 @@
    - Windows 端 `[gui]` 段加 `autoHide=true`，并把 `deskflow.exe` 快捷方式放进 `shell:startup` 启动目录，开机自动缩进托盘运行。
    - 建议在路由器后台将主控机 MAC 绑定为固定局域网 IP，防止路由器重启换 IP 后断连。
 
-### 第 4 步：剪贴板进阶方案与防冲突说明
+### 第 4 步：macOS 端鼠标侧键与中键手势（Deskflow + Hammerspoon，免费开源）
+
+当鼠标插在 Windows 主控机、通过 Deskflow 控 Mac 时，想用侧键切左右桌面、按下滚轮代替四指向上开调度中心，推荐在 **macOS 端**使用 **Hammerspoon**，而不是 Mac Mouse Fix 或服务端 Deskflow 映射：
+
+- **为什么不用 Mac Mouse Fix**：Mac Mouse Fix 底层只监听直连 Mac 的物理硬件鼠标，无法捕获 Deskflow 通过网络软件注入的侧键点击。
+- **为什么不配在服务端 Deskflow**：Deskflow 服务端热键会全局拦截所有屏幕，导致在 Windows 本机正常使用中键和侧键时也被抢走。
+- **Hammerspoon 方案优势**：完全免费开源，仅在 Mac 端运行 Deskflow 时生效，光标回到 Windows 后完全无影响。
+
+**快速启用 3 步**：
+
+1. **安装 Hammerspoon**：
+   - Homebrew：`brew install --cask hammerspoon`
+   - 手动安装：前往 [Hammerspoon Releases](https://github.com/Hammerspoon/hammerspoon/releases) 下载 `Hammerspoon-*.zip` 解压拖入“应用程序”。
+2. **放置脱敏脚本**（位于 [`templates/hammerspoon-deskflow-mouse.lua`](./templates/hammerspoon-deskflow-mouse.lua)）：
+   - 若本机还没有 `~/.hammerspoon/init.lua`：
+     ```bash
+     mkdir -p ~/.hammerspoon
+     cp ./lan-kvm-clipboard/templates/hammerspoon-deskflow-mouse.lua ~/.hammerspoon/init.lua
+     ```
+   - 若本机已有自定义 `init.lua`：复制到 `~/.hammerspoon/deskflow-mouse.lua`，并在现有 `init.lua` 末尾加一行 `require("deskflow-mouse")`。
+3. **开启权限并测试**：
+   - 打开 **Hammerspoon**，前往 **系统设置 → 隐私与安全性 → 辅助功能** 勾选 **Hammerspoon**，然后重启 Hammerspoon 即可生效。
+
+**内置默认映射**（也可在菜单栏 `🖱️` 一键暂停、互换上下侧键或查看按键编号）：
+
+| 鼠标按键 | 默认编号 | 触发动作 |
+| :--- | :---: | :--- |
+| **上侧键** | `4` | 切换到右边桌面（`Control + →`） |
+| **下侧键** | `3` | 切换到左边桌面（`Control + ←`） |
+| **按下滚轮（中键）** | `2` | 打开/关闭调度中心，替代四指向上 |
+
+### 第 5 步：剪贴板进阶方案与防冲突说明
 
 - **日常文本、代码、高清截图**：直接用 Deskflow 内置剪贴板（上限调至 `16–32 MB`）即可，体验最省心。
 - **需要跨机传文件、剪贴板历史或 OCR**：可改用纯局域网开源剪贴板工具 **[CrossPaste](https://github.com/CrossPaste/crosspaste-desktop)**；若同时使用 Deskflow 控键鼠，请将 Deskflow 的 `enableClipboard` 设为 `false`，避免两个工具互相抢占剪贴板。
@@ -176,7 +207,7 @@ Copy-Item -Recurse -Force ".\lan-kvm-clipboard" "$HOME\.agents\skills\lan-kvm-cl
 
 - “帮我在这台 Windows 电脑装好 Deskflow 作为主控机，并给我一段可直接发给 Mac 端 Agent 的安装配置 Prompt。”
 - “优化我本机 Deskflow 服务端配置：把 Win 键盘的 Alt 映射到 Mac 的 Command，切屏延迟调到 25ms，剪贴板上限改到 16MB。”
-- “我切到 Mac 时输入法老是乱跳且偶尔断连，帮我按 `lan-kvm-clipboard` 检查语言同步、防火墙和代理直连设置。”
+- “我通过 Deskflow 跨屏控制 Mac，帮我按 `lan-kvm-clipboard` 安装配置 Hammerspoon，实现上侧键切右桌面、下侧键切左桌面、中键开调度中心，且不影响 Windows 端。”
 
 ## 更新与卸载
 
