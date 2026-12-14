@@ -1,6 +1,6 @@
 # Music Studio · AI 音乐创作工作流设计规范（定稿）
 
-> **状态**：`Design Finalized · Ready for M1~M3 Build`（双模型对齐并完成跨家族终审修偏，进入脚本实现与最小闭环验证）  
+> **状态**：`M1 Ready · Core Scripts Verified · Ready for M2~M3 Trial`（A/B/C 三类核心脚本与 88 项自动化单测已落地并通过独立验收，进入 4 句测试词最小闭环试跑）  
 > **环境与开工指南**：详见 [env-setup.md](./env-setup.md)（推荐 MacBook 一站式开发与 Logic Pro 联调）  
 > **历史论证与调研出处**：详见 [codex-context.md](./codex-context.md)
 
@@ -237,7 +237,9 @@
 | `Antigravity → codex exec`（只读文本评审） | **已通过** | 2026-12-13，Windows，代理接入，`codex-cli 0.177.4` / `gpt-6.3-astra` / `high` / `read-only`（采用 UTF-8 文件重定向 stdin）；**仅证明只读文本互审可用，不外推至音乐生成或自动改轨接力** |
 | 跨家族中立架构终审 | **已通过** | 2026-12-13，`claude-opus-5-5-high` 独立只读审查，识别并已落盘全部 P0/P1/P2 修偏项（契约冻结、默认拒绝校验、响度标准与开发期分工） |
 | A 类脚手架（`check_env.py` / `init_song.py`） | **已通过** | 已在本地落地并通过 `test_scaffold.py` 自动化单测（含 SoundFont 检测、云盘冲突副本 `*(1)*` 扫描、绝对路径防泄漏与 Git 仓库防误写保护） |
-| MacBook 一站式开发环境（M1）与 B/C 脚本 | **待配置 / 待写** | 待 MacBook 拉仓配置 Homebrew (`fluidsynth`/`ffmpeg`)、Python `.venv`、免费 `.sf2` 音色库、Logic Pro 资源库与 Google Drive 离线镜像后，由 Codex 按 `env-setup.md` 完成 `verify_lock.py` 与 `render_audio.py` |
+| MacBook 一站式开发环境（M1） | **已通过** | 2026-12-14，macOS arm64，已配齐 Homebrew（`python@3.12` / `fluidsynth` / `ffmpeg`）、独立 `.venv` 7 库（不含 `pretty_midi`）、免费 `.sf2` 音色库、Google Drive 作品库与本地 Codex CLI；`check_env.py --strict` 返回 `READY_M1_M3`（注：Logic Pro 声音资源库留待 M5 下载） |
+| B 类旋律锁定无损校验器（`verify_lock.py`） | **已通过** | 2026-12-14，`MIDI Analysis`，Codex（High）落地，通过 `test_verify_lock.py` 63 项单测及 Antigravity 独立构造 8 项对抗反例（含 ±1 tick 偏移、480↔720 非 2 倍跨 TPQ 1 tick 漂移、表达锁定、轨道互换与越界鼓点） |
+| C 类本地渲染与响度对齐（`render_audio.py`） | **已通过（DSP 实测）** | 2026-12-14，`DSP Analysis`，Codex（Medium）落地，通过 `test_render_audio.py` 11 项单测及本机真实 `FluidSynth + GeneralUser GS` 端到端实测（24-bit/48 kHz、组内 `-18.00 LUFS` 差 `0.000 LU`、真峰值 `≤ -1 dBTP`、`--also-raw` 保留原始动态差；**尚待 M2~M3 人耳盲听实测**） |
 
 ### 8.3 开发里程碑（M1～M9）
 

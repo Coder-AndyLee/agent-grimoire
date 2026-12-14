@@ -91,7 +91,7 @@ bash scripts/install.sh --target agents --skill music-studio
 
 ## 3. MacBook 直接交给 Codex 的分批开工任务单
 
-> **进度说明**：**A 类脚手架（`check_env.py`、`init_song.py` 与 `tests/test_scaffold.py`）已落地并按终审新规通过单测**！MacBook 配完环境后先跑一遍 `python scripts/check_env.py` 与 `pytest scripts/tests/test_scaffold.py`，然后只需让 Codex 接着完成下面 **2 批任务**即可（**任务 1 用 `High`，任务 2 用 `Medium`**）。
+> **进度说明**：**A 类脚手架（`check_env.py` / `init_song.py`）、B 类旋律锁定无损校验器（`verify_lock.py`）与 C 类本地渲染响度脚本（`render_audio.py`）均已落地并通过 88 项自动化单测、独立反例回归及真实 FluidSynth 端到端 DSP 验收**！新机配完环境后直接跑一遍 `python scripts/check_env.py --strict` 与 `python -m pytest scripts/tests/ -v` 即可进入 M2~M3 试跑；下方两批任务单保留作为复现与后续重构参考。
 >
 > **省额原则**：
 > - 直接在本地 Codex App / CLI 里执行开发，**不要通过 Antigravity 命令行转调**（避免两边同时扣额）。

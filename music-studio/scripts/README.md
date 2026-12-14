@@ -11,8 +11,8 @@
 | 类别 | 脚本 | 状态与主写方（建议档位） | 审阅与测试方 |
 | :--- | :--- | :--- | :--- |
 | **A. 工程脚手架与体检** | `check_env.py`、`init_song.py`、`tests/test_scaffold.py` | **已落地**（按终审新规更新并通过单测） | 已含云盘冲突副本扫描与 SoundFont 检查 |
-| **B. 旋律锁定无损校验器** | `verify_lock.py` + 6 类反例单测 | **待写 · Codex（High）** | Codex 写单测；Antigravity 独立构造 1 tick 偏移反例跑回归 |
-| **C. 本地渲染与响度对齐** | `render_audio.py` + 单测 | **待写 · Codex（Medium）** | Codex 用 `pyloudnorm` 实现并写单测；Antigravity 抽审峰值保护并实听核对 |
+| **B. 旋律锁定无损校验器** | `verify_lock.py` + `tests/test_verify_lock.py`（63 项单测） | **已落地** · Codex（High） | 已通过 63 项单测及 Antigravity 独立 8 项 1 tick / 跨 TPQ / 表达锁定对抗反例回归 |
+| **C. 本地渲染与响度对齐** | `render_audio.py` + `tests/test_render_audio.py`（11 项单测） | **已落地** · Codex（Medium） | 已通过 11 项单测与真实 FluidSynth + SoundFont 端到端 DSP 验收（待 M2~M3 人耳复听） |
 | **D. 跨端单向调用适配器** | `invoke_codex.py` | **推迟至 M4**（M1～M3 不写） | 待 M4 需自动跨端接力时再按实测补齐 |
 
 > **关键省额红线**：
@@ -33,9 +33,9 @@
    - `480 TPQ ↔ 960 TPQ` 无损等价转换 → `PASS`（不误报）
    - 锁定区速度元事件微移，或在 `editable` 之外静默新增轨道 → `FAIL`
 
-## 脚本 CLI 速查（A 已落地；B/C 待 MacBook Codex 落地）
+## 脚本 CLI 速查（A / B / C 类均已落地）
 
-### 已落地（A 类脚手架）
+### A 类：环境体检与单曲脚手架
 
 - **本机环境只读体检（含 SoundFont 与云盘冲突副本 `*(1)*` 扫描）**：
   ```bash
@@ -52,7 +52,7 @@
   python -m pytest scripts/tests/test_scaffold.py -v
   ```
 
-### 待落地契约（B / C 类）
+### B / C 类：旋律锁定校验与本地渲染响度对齐
 - **旋律锁定无损校验**：
   ```bash
   python scripts/verify_lock.py --base midi/v1.mid --candidate candidates/v2/chorus-v2.mid --locks specs/locks-v1.yaml --report specs/lock-diff-v2.md
