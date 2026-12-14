@@ -17,7 +17,7 @@ canvas:
 
 color:
   target_space: rec709
-  # 已通过 MoltenVK 实测打通 M5 Pro GPU libplacebo；D-Log M 单独走 dlog_to_709_lut
+  # 已通过 MoltenVK 实测打通 Apple Silicon GPU libplacebo；D-Log M 单独走 dlog_to_709_lut
   hdr_tonemap: libplacebo_hable
   dlog_to_709_lut: ""              # Pocket D-Log M 官方 Rec.709 .cube 路径（为空则跳过）
   style_lut: ""                    # 日系 NC 风格 .cube 路径（放入 luts/ 后配置）

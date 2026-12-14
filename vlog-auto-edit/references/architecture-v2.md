@@ -1,10 +1,10 @@
 # 旅行 Vlog 自动剪辑方案 v2.1（双盲终审修订定稿）
 
-> 权威基线：已综合主控、Claude Opus、Gemini 4 Carbon 三轮评审与本机（Apple M5 Pro / 48GB / macOS 26.5.1）实测证据修订。所有确定性处理均固化为 `scripts/` 下的本地 Python 代码，AI 仅负责语义看片、导演排片与极简文案创作。
+> 权威基线：已综合主控、Claude Opus、Gemini 4 Carbon 三轮评审与本机（Apple Silicon Mac）实测证据修订。所有确定性处理均固化为 `scripts/` 下的本地 Python 代码，AI 仅负责语义看片、导演排片与极简文案创作。
 
 ## 1. 核心架构与实测环境基线
 
-- **主力渲染**：本地原生 arm64 `FFmpeg 9.1`（`hevc_videotoolbox` 硬件编码 + `MoltenVK` 驱动的 M5 Pro GPU `libplacebo`）+ Python `numpy/soundfile` 离线三轨母带混音 + 轻量本地 HTML 审核页。
+- **主力渲染**：本地原生 arm64 `FFmpeg 9.1`（`hevc_videotoolbox` 硬件编码 + `MoltenVK` 驱动的 Apple Silicon GPU `libplacebo`）+ Python `numpy/soundfile` 离线三轨母带混音 + 轻量本地 HTML 审核页。
 - **达芬奇逃生舱**：用 Python 标准库 `xml.etree.ElementTree` 直接生成 FCPXML v1.10（显式写 `spatialConform="none"` 与分轨音频），不依赖无 FCPXML 适配器的 OTIO。
 - **分辨率与缩放红线**：
   - 横屏默认 `3840×2160`（720p 预览 `1280×720`）；竖屏默认 `1080×1920`（4K 横片裁 9:16 有效宽仅 `1215px`，输出 `1080p` 才能守住 `≤1.5×` 清晰度红线）。

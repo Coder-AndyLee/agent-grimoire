@@ -37,7 +37,7 @@ from common import (
 
 
 def analyze_image_vision(image_path: Path) -> dict[str, Any]:
-    """调用 macOS 原生 Apple Vision（M5 Pro ANE）检测人脸、人体、显著性主体框与底部 15% 安全区。"""
+    """调用 macOS 原生 Apple Vision（Apple Silicon ANE）检测人脸、人体、显著性主体框与底部 15% 安全区。"""
     import Quartz
     import Vision
 
