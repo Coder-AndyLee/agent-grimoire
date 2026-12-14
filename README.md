@@ -9,6 +9,7 @@
 <!-- CATALOG:START -->
 | 名称 | 说明 | 入口文档 |
 | :--- | :--- | :--- |
+| `chrome-agent-cdp` | **官方 Chrome 独立分身直连（CDP）**<br>• 针对内置 `browser` 高频截屏耗时与缺少非抢占式 Computer Use 的轻量临时替代方案<br>• 复用官方 Chrome 独立档案（仅 `127.0.0.1:9222`），0 npm 依赖，37 字索引免常驻插件税<br>• 支持精简正文、AX 控件树与同源只读 JSON 接口直拉，秒级读取无 CLI 重型网页后台 | [README](./chrome-agent-cdp/README.md) · [SKILL](./chrome-agent-cdp/SKILL.md) |
 | `code-diff-review` | **离线讲解式代码 Diff 审阅生成器**<br>• 单文件双模式离线 HTML（集中 Diff 双/单栏 + 全量代码与逻辑导读）与标准 `changes.diff`<br>• 支持 Git 工作区/分支及任意双目录对比，含词元级高亮、Python AST 视图与行级批注导出<br>• 内置三档隐私脱敏（`none`/`secrets`/`strict`）与外部本地 Profile 运行期注入 | [README](./code-diff-review/README.md) · [SKILL](./code-diff-review/SKILL.md) |
 | `lan-kvm-clipboard` | **跨设备键鼠共享与剪贴板同步指南（Deskflow + Hammerspoon）**<br>• 附 5 分钟高可读手动配置速查与脱敏模板（双端 TLS 配对、权限放行与常见排障）<br>• 覆盖 macOS 专属修饰键映射、关闭语言同步、切屏延迟、剪贴板上限与纯剪贴板（CrossPaste）防冲突<br>• 配套开源 Hammerspoon 脱敏脚本，解决 Mac 客户端无法用 Mac Mouse Fix 的痛点，实现侧键切桌面与中键调度中心 | [README](./lan-kvm-clipboard/README.md) · [SKILL](./lan-kvm-clipboard/SKILL.md) |
 | `music-studio` | **AI 辅助音乐创作与多轨制作工作流**<br>• 支持原创歌词、哼唱、纯配乐与已有 MIDI 四类入口，同音色响度对齐盲听选曲<br>• Antigravity 主控协同 Codex（可选独立作曲/无损校验/复核），旋律锁定事件零差异可回退<br>• 工作流走 GitHub、私人作品与大文件走 Google Drive，无缝衔接 Mac Logic Pro 终制 | [README](./music-studio/README.md) · [SKILL](./music-studio/SKILL.md) |

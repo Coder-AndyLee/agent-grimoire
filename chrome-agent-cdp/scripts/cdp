@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec env NODE_NO_WARNINGS=1 node --experimental-websocket "${SCRIPT_DIR}/cdp.mjs" "$@"
