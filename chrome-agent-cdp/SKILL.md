@@ -17,7 +17,7 @@ description: 直连本机官方 Chrome 分身（CDP）高速读写无 CLI 的网
 1. **探测并按需自动拉起分身**：先运行 `cdp status`（Windows 为 `node "<skill>\scripts\cdp.mjs" status`）。
    - 返回 `ok: true` → 直接进入第 2 步。
    - 返回 `ok: false` → **优先自动调用对应平台的启动脚本拉起独立分身**：
-     - Windows：运行 `<skill>\scripts\start-chrome.ps1`（若宿主环境会在命令结束时回收子进程，则改为以常驻/后台方式启动 `chrome.exe`）。
+     - Windows：在 Agent 环境内用 `IsDaemon: true` 运行 `powershell -ExecutionPolicy Bypass -File "<skill>\scripts\start-chrome.ps1" -Wait`（用户手动终端直接运行不带 `-Wait` 即可）。
      - macOS：运行 `<skill>/scripts/start-chrome.sh`（或本机 `chrome-agent` 命令）。
      - 拉起后重新运行 `status` 确认 `ok: true`。仅当自动启动失败（如未安装 Chrome、端口冲突）或用户不想复用分身登录态时，才提示用户处理或降级回内置 `browser`。
 2. **定位或打开目标页**：运行 `tabs` 查找已打开标签；未打开则运行 `open "<url>"`。
@@ -31,7 +31,7 @@ description: 直连本机官方 Chrome 分身（CDP）高速读写无 CLI 的网
 ## Windows 场景专项说明
 
 - **脚本调用差异**：仓库里的 `scripts/cdp` 与 `scripts/start-chrome.sh` 是 bash 脚本，Windows PowerShell 无法直接运行；请改用 `node scripts\cdp.mjs` 与 `scripts\start-chrome.ps1`。
-- **子进程生命周期（关键）**：部分 Agent 命令执行器在单条命令结束时会回收子进程（Job Object），导致刚拉起的 Chrome 分身被立刻关掉、`9222` 端口失联。若 `start-chrome.ps1` 退出后复测 `status` 仍为 `ok: false`，需通过宿主工具的常驻/守护模式（daemon）直接启动 `chrome.exe`。
+- **子进程生命周期（关键）**：部分 Agent 命令执行器会在单条命令退出时回收子进程（Job Object），即使设了 `IsDaemon: true`，只要脚本自己 `exit 0` 仍会把刚拉起的 Chrome 分身关掉、`9222` 失联。因此在 Agent 内自动拉起时，**必须带 `-Wait` 参数并配合 `IsDaemon: true`** 运行 `start-chrome.ps1`（让宿主保持托管）；用户在自己独立终端手动启动时则无需 `-Wait`。
 - **路径与空格**：`start-chrome.ps1` 会按顺序探测 `C:\Program Files\Google\Chrome\Application\chrome.exe`、`Program Files (x86)` 与 `%LOCALAPPDATA%`；`--user-data-dir` 已加引号保护，避免 Windows 用户名含空格导致参数被拆断。
 - **档案与端口**：默认使用 `%USERPROFILE%\.chrome-agent-profile` 与 `127.0.0.1:9222`；若端口被占用，可通过环境变量 `$env:CHROME_AGENT_PORT` 指定其他端口，并在 `cdp.mjs` 调用时传 `--port <端口>`。
 - **Shell 语法与转义**：PowerShell 5.1 不支持 `&&` / `||`，多条命令用 `;` 连接；通过 `eval` 或 `fetch` 传递复杂 JS/JSON 时，优先使用 `--file` / `--body` 文件或避免嵌套引号踩坑。

@@ -1,4 +1,5 @@
 ﻿param(
+  [switch]$Wait,
   [Parameter(ValueFromRemainingArguments = $true)]
   [string[]]$ExtraArgs
 )
@@ -58,7 +59,7 @@ if ($ExtraArgs) {
   $chromeArgs += $ExtraArgs
 }
 
-Start-Process -FilePath $chromeBin -ArgumentList $chromeArgs | Out-Null
+$proc = Start-Process -FilePath $chromeBin -ArgumentList $chromeArgs -PassThru
 
 for ($i = 0; $i -lt 25; $i++) {
   $ready = Test-ChromeCdp
@@ -66,6 +67,9 @@ for ($i = 0; $i -lt 25; $i++) {
     $browserName = if ($ready.Browser) { $ready.Browser } else { 'Chrome' }
     Write-Output "Chrome 分身已启动: http://127.0.0.1:$port ($browserName)"
     Write-Output "档案目录: $profileDir"
+    if ($Wait) {
+      $proc.WaitForExit()
+    }
     exit 0
   }
   Start-Sleep -Milliseconds 200
