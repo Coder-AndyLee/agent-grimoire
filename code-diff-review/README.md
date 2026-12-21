@@ -130,3 +130,7 @@ python3 code-diff-review/scripts/build_review.py audit-package
 
 - **更新**：`git pull` 后，若为 `copy` 模式重跑 `bash scripts/install.sh --target <目标> --skill code-diff-review --force`；`link` 模式拉取即生效。
 - **卸载**：`bash scripts/install.sh --target <目标> --skill code-diff-review --uninstall`
+
+## 验收边界
+
+目录快照的审阅页适合核对变更范围。准备应用补丁时，先在同一基线的独立副本中执行 `git apply --check changes.diff`，再实际应用并比较目标文件内容和模式。脱敏可能改变文字，脱敏版本仅用于阅读。

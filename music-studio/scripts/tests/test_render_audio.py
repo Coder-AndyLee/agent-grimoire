@@ -133,3 +133,18 @@ def test_conflict_preserves_input(tmp_path, options):
     assert "conflict" in report["error"]
     assert (tmp_path / "in.mid").read_bytes() == original
     assert not list(tmp_path.glob("*.wav"))
+
+
+@pytest.mark.parametrize("existing", ["matched.wav", "raw.wav"])
+def test_existing_output_is_preserved(tmp_path, existing):
+    score(tmp_path)
+    (tmp_path / existing).write_bytes(b"older take")
+    run(tmp_path, "--also-raw", "raw.wav", expected=2)
+    assert (tmp_path / existing).read_bytes() == b"older take"
+    assert list(tmp_path.glob("*.wav")) == [tmp_path / existing]
+
+
+def test_output_extension(tmp_path):
+    score(tmp_path)
+    run(tmp_path, "--out", "other.mid", expected=2)
+    assert not (tmp_path / "other.mid").exists()

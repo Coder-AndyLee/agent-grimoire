@@ -6,6 +6,8 @@ description: >-
 
 # 本地旅行 Vlog 自动剪辑（`vlog-auto-edit`）
 
+配音需要单独确认声音来源和使用授权。仅获准写旁白稿时只交文字，不启动含声音克隆的预览。音乐分析失败时保留旧绑定，检查分析文件和项目配置一致后再渲染。
+
 将确定性的媒体处理完全交给本技能目录 `scripts/` 下的本地 Python 脚本执行；Agent 仅负责语义看片、按画面内容推荐配乐、导演排片、写去 AI 味极简旁白与处理用户修改意见。
 
 核心架构与参数契约以 [architecture-v2.md](references/architecture-v2.md) 和默认风格卡 [japanese-nc-essay.yaml](styles/japanese-nc-essay.yaml) 为单一真相源。下文 `<SKILL_DIR>` 指本 `SKILL.md` 所在目录，运行时工作区默认取环境变量 `VLOG_HOME`（未设置时优先复用就地 `.venv`，否则默认 `~/vlog-studio`）。
@@ -49,7 +51,7 @@ python "<SKILL_DIR>/scripts/run_pipeline.py" prepare \
 
 读取 `candidate_batches.json`：
 - **常规量（`delegate_to_flash_subagent: false`）**：按批次用多模态读图/读视频工具查看 480p 代理视频（画面左上角已烧录 `clip_id` 与源时间码）或照片代理，结合 `machine.clips` 中的音频转写与响度，为每条候选打分并归纳语义标签。
-- **超大素材包（`delegate_to_flash_subagent: true`）**：按批次并行派发轻量视觉子代理看片，要求只返回严格 JSON 摘要，避免占满主对话上下文。
+- **超大素材包（`delegate_to_flash_subagent: true`）**：默认在本机按批看片，用素材 ID 核对已看、失败和剩余数量。只有用户授权委派和素材共享、宿主支持时才分派。只返回必要的 JSON 摘要。
 
 将所有候选的语义结论写入 `media_manifest.json` 的 `semantic.clips.<clip_id>`（含 `summary`、`shot_size`、`mood`、`score`、`role`），保持 `machine` 分区原样不动。后续换风格、改时长或调顺序全部复用该 JSON，不再重复看片。
 - **完成标准**：`media_manifest.json` 中每条候选片段均具备完整 `semantic` 记录。

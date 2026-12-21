@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -110,15 +111,26 @@ def cmd_update_readme(repo_root: Path) -> int:
         print(f"错误: 未找到根目录 README.md: {readme}", file=sys.stderr)
         return 1
     content = readme.read_text(encoding="utf-8")
-    if START_MARKER not in content or END_MARKER not in content:
-        print(f"错误: {readme} 缺少 {START_MARKER} / {END_MARKER} 标记", file=sys.stderr)
+    if (content.count(START_MARKER) != 1 or content.count(END_MARKER) != 1
+            or content.find(END_MARKER) < content.find(START_MARKER)):
+        print(f"错误: {readme} 需要一对顺序正确的 {START_MARKER} / {END_MARKER} 标记", file=sys.stderr)
         return 1
     items = discover_items(repo_root)
-    table_md = build_catalog_markdown(items)
     before, rest = content.split(START_MARKER, 1)
-    _, after = rest.split(END_MARKER, 1)
+    old_table, after = rest.split(END_MARKER, 1)
+    # Preserve curated multi-line cells. Keep generating links and plain descriptions.
+    curated = {}
+    for line in old_table.splitlines():
+        match = re.fullmatch(r"\| `([^`]+)` \| (.+) \| \[(?:README|SKILL)\].+ \|", line)
+        if match and "<br" in match[2].lower():
+            curated[match[1]] = match[2]
+    for item in items:
+        if item["dir"] in curated:
+            item["description"] = curated[item["dir"]]
+    table_md = build_catalog_markdown(items)
     updated = f"{before}{START_MARKER}\n{table_md}\n{END_MARKER}{after}"
-    readme.write_text(updated, encoding="utf-8")
+    if updated != content:
+        readme.write_text(updated, encoding="utf-8")
     print(f"已更新 {readme} 目录索引，共收录 {len(items)} 项。")
     return 0
 

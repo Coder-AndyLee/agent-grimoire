@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Skill 与工作流 GitHub 打包发布
 
+预览时如发现目标有无归属标记的同名目录或来源不同的软链，先保护原件，核对来源并确认替换范围。不要自动加 `--force`。
+
 > **红线约束（不可跳过）**：严禁上传任何**个人隐私**（真实姓名/拼音、邮箱、手机号、证件号、本机绝对路径、私有配置）与**公司敏感信息**（公司/团队名、内网域名/IP、私有文档链接、内部账号/工具/业务数据、密钥/Token/Cookie）。**每次提交与推送前必须完成第 5 步「上传前完全脱敏终审」**，任一阻断项或残留未清零一律中止上传。
 
 ## 执行步骤
@@ -59,7 +61,7 @@ disable-model-invocation: true
      ```
 2. **解引用同步**：
    - 新建目录或独立新仓：用 `rsync -aL`（或 `cp -RL`）展开软链复制，排除 `.git`、`.venv`、`node_modules`、`__pycache__`、`.DS_Store`、日志与本地缓存；若源对象无 `SKILL.md`，补写合规 frontmatter（`name` 小写连字符 ≤64 字符，`description` ≤1024 字符）。
-   - 合集仓更新模式：以本地源文件为准同步（`rsync -aL --delete --exclude='README.md'` 保留专属 `README.md` 后再按最新变更刷新其内容，清理已删旧文件）。
+   - 合集仓更新时先核对指定源码、打包副本和上次发布版本。用 `rsync -aLni --exclude=README.md` 预览，双方修改同一文件时先保留两版并列出冲突。只同步已确认的文件。删除、覆盖冲突或回写源目录需分别核对授权。
 3. **彻底脱敏与路径解耦**：清除或替换所有个人隐私、公司名称/内部链接/内网 IP、本机绝对路径与真实凭据为相对路径、`~`、环境变量或 `.env.example`。改动脚本后重跑语法或冒烟检查。
 4. 复制 [assets/install.sh](assets/install.sh) 到目标仓库 `scripts/install.sh` 并 `chmod +x`；按 [references/agent-paths.md](references/agent-paths.md) 核对各客户端路径。独立新仓需补充 `.gitignore`（及协议 `LICENSE`）。
 
@@ -68,7 +70,7 @@ disable-model-invocation: true
 ### 3. 生成/更新 `README.md`（及合集仓索引）
 
 1. 按 [references/readme-template.md](references/readme-template.md) 编写 `README.md`（合集仓用模板 1 写 `<item-name>/README.md`；独立单仓用模板 2 写根目录 `README.md`），删除模板指引与不适用章节。
-2. 若为 `flat` 合集仓，刷新根目录总索引表：
+2. 若为 `flat` 合集仓，刷新根目录总索引表。含 `<br>` 的手写多行介绍会保留，内容变更时人工核对这些行。
    ```bash
    python3 <本技能目录>/scripts/sync_catalog.py update-readme <repo_root>
    ```

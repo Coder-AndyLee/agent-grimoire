@@ -126,3 +126,16 @@ Copy-Item -Recurse -Force ".\<skill-name>" "$HOME\.agents\skills\<skill-name>"
 ## License
 
 MIT License — 详见 [LICENSE](./LICENSE)。
+
+## 离线回归
+
+在独立、未存放个人数据的副本中运行。先准备 Python 3.12、Node.js 20 和 Bash。测试使用临时安装目录，不要求浏览器登录或音乐平台账号。
+
+```bash
+python -m pytest -p no:cacheprovider -q scripts/tests code-diff-review/tests music-studio/scripts/tests
+python -B skill-packager/scripts/audit_bundle.py . --skip-git --no-local-config
+```
+
+正式音乐渲染需在本机配置 `MUSIC_STUDIO_SF2` 指向已授权的 SoundFont 文件。第一条需要 pytest、mido、PyYAML、numpy、scipy、soundfile、pyloudnorm、requests、cryptography、qrcode 和 Pillow。建议设置 `PYTHONDONTWRITEBYTECODE=1` 后运行，避免生成缓存。第二条只检视副本内容，不能代替发布前的 Git 历史与本机规则审核。真实登录、设备配对、音色库试听和四种安装目录的宿主发现行为需另行验证。
+
+详见[维护与跨端验收](docs/maintenance.md)。

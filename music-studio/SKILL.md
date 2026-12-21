@@ -6,6 +6,8 @@ description: >-
 
 # Music Studio（AI 音乐创作工作流）
 
+校验与渲染均使用新的报告名与 WAV 路径。输出已存在时停止，保留旧文件并选择新版本路径。校验返回 2 代表检查未完成，不得晋升。
+
 创作者只负责灵感、原创歌词、试听反馈和审美定稿；Agent 负责将自然语言转化为可执行的作曲、编曲、盲听渲染、无损锁定校验与交接文档。
 
 完整设计规格、双模型分工边界与验收标准以 [references/design-spec.md](references/design-spec.md) 为单一真相源；MacBook / PC 环境配置、免费音色库与 Codex 开工指南见 [references/env-setup.md](references/env-setup.md)；历史调研与选型论证见 [references/codex-context.md](references/codex-context.md)。下文 `<SKILL_DIR>` 指本 `SKILL.md` 所在目录，私人作品库根目录由环境变量 `MUSIC_STUDIO_HOME`（或本机 `~/.config/music-studio/local.json`）指定，严禁将私人作品写入本技能或公开仓库目录。

@@ -135,3 +135,9 @@ python ~/.gemini/config/skills/vlog-auto-edit/scripts/smoke_e2e.py
 
 - **更新**：`git pull` 后，若为 `copy` 模式重跑 `bash scripts/install.sh --target <目标> --skill vlog-auto-edit --force`；`link` 模式拉取即生效（不会覆盖 `$VLOG_HOME` 里的运行环境、素材与项目）。
 - **卸载**：`bash scripts/install.sh --target <目标> --skill vlog-auto-edit --uninstall`
+
+## 配乐预检
+
+独立操作 `analyze-bgm` 的 `--bgm` 与 `--clear` 互斥。绑定时应选本地音频文件，不能传目录。已有配乐时先保留项目配置，处理后核对节拍分析结果。首次合成配音可能加载模型，离线回归先确认缓存完整。
+
+独立 `analyze-bgm --bgm` 会在音频分析成功后才保存绑定。若写配置时中断，请对照 `trip.yaml` 和 `bgm_analysis.json` 的路径再继续。

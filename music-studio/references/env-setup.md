@@ -97,6 +97,8 @@ bash scripts/install.sh --target agents --skill music-studio
 > - 直接在本地 Codex App / CLI 里执行开发，**不要通过 Antigravity 命令行转调**（避免两边同时扣额）。
 > - 先按上文手动装好工具和 `.venv`，不让模型消耗额度排障装环境。
 
+当前版本已包含两个脚本。以下任务单保留为开发背景。验收请先用 `python -m pytest -q scripts/tests`，随后在独立目录中指定新报告名和新 WAV 路径实测。正弦测试仅验证流程，正式渲染仍需本地授权音色与人工复听。
+
 ### 任务 1（高推理档位 `High` · 核心先做）：旋律锁定无损校验器 `verify_lock.py`
 
 直接复制给 Codex：

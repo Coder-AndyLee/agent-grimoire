@@ -214,3 +214,7 @@ Copy-Item -Recurse -Force ".\lan-kvm-clipboard" "$HOME\.agents\skills\lan-kvm-cl
 
 - **更新**：`git pull` 后，若为 `copy` 模式重跑 `bash scripts/install.sh --target <目标> --skill lan-kvm-clipboard --force`；`link` 模式拉取即生效。
 - **卸载**：`bash scripts/install.sh --target <目标> --skill lan-kvm-clipboard --uninstall`
+
+## 不改系统设置的预检
+
+打开模板确认服务端和屏幕名仍为占位符，核对操控端与被控端角色。保留已有配置。已存在 Hammerspoon 入口时只规划独立模块的引用。首次配对先从两台设备核对指纹。跨设备剪贴板已有其他工具接管时，先选定一个同步来源，用无敏感内容的短文本验证两个方向。

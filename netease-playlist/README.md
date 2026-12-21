@@ -130,3 +130,9 @@ uv run netease-playlist/scripts/netease_playlist.py profile delete --scene city-
 
 - **更新**：`git pull` 后，若为 `copy` 模式重跑 `bash scripts/install.sh --target <目标> --skill netease-playlist --force`；`link` 模式拉取即生效。
 - **卸载**：`bash scripts/install.sh --target <目标> --skill netease-playlist --uninstall`
+
+## 匹配回执
+
+不可播放的搜索结果只能保留在诊断候选中，不会进入待添加列表。仍需核对同名歌手、翻唱和现场版。推荐请求只输出候选，收到建单或加歌授权后再执行。若写入结果不明，先读回目标列表，按歌曲 ID 核对后再决定。
+
+自动筛选会排除不可播放、歌名或歌手明确不符、请求与候选的版本关键词集合不同的条目。别名也可能携带版本词，Live 和现场等异名可能需要人工复核。相似歌名和部分歌手匹配仍需核对 ID。

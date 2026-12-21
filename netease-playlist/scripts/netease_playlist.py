@@ -591,6 +591,15 @@ class NeteaseClient:
         }
 
 
+def version_tags(text: str) -> set[str]:
+    text = text.lower()
+    return {
+        word for word in UNWANTED_VERSION_KEYWORDS
+        if (re.search(r"(?<![a-z])" + re.escape(word) + r"(?![a-z])", text)
+            if word.isascii() else word in text)
+    }
+
+
 def score_candidate(candidate: dict[str, Any], target_title: str, target_artist: str) -> tuple[int, list[str]]:
     score = 0
     reasons: list[str] = []
@@ -642,13 +651,11 @@ def score_candidate(candidate: dict[str, Any], target_title: str, target_artist:
             reasons.append("artist_mismatch")
 
     # 3. 过滤非原版（除非用户标题本身带了这些关键词）
-    raw_query_lower = f"{target_title} {target_artist}".lower()
-    cand_meta_lower = f"{cand_name} {' '.join(candidate.get('alia') or [])}".lower()
-    for kw in UNWANTED_VERSION_KEYWORDS:
-        if kw in cand_meta_lower and kw not in raw_query_lower:
-            score -= 40
-            reasons.append(f"penalize:{kw}")
-            break
+    requested = version_tags(target_title)
+    offered = version_tags(" ".join([cand_name, *(candidate.get("alia") or [])]))
+    if requested != offered:
+        score -= 40
+        reasons.append("version_mismatch")
 
     # 4. 版权状态与免费微调
     if candidate["playable"]:
@@ -675,17 +682,22 @@ def match_song(client: NeteaseClient, title: str, artist: str = "") -> dict[str,
     if not candidates:
         return {"query": {"title": title, "artist": artist}, "matched": None, "score": -999, "reason": "no_results"}
 
+    def eligible(item):
+        score, reasons, song = item
+        return (song["playable"] and score >= 30
+                and not {"artist_mismatch", "title_mismatch", "version_mismatch"}.intersection(reasons))
+
     ranked = []
     for cand in candidates:
         sc, reasons = score_candidate(cand, title, artist)
         ranked.append((sc, reasons, cand))
-    ranked.sort(key=lambda x: x[0], reverse=True)
+    ranked.sort(key=lambda x: (eligible(x), x[0]), reverse=True)
 
     best_score, best_reasons, best_cand = ranked[0]
     confidence = "high" if best_score >= 85 else ("medium" if best_score >= 50 else "low")
     return {
         "query": {"title": title, "artist": artist},
-        "matched": best_cand if best_score >= 30 else None,
+        "matched": best_cand if eligible(ranked[0]) else None,
         "best_candidate": best_cand,
         "score": best_score,
         "confidence": confidence,

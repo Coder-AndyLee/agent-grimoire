@@ -196,6 +196,8 @@ def load_policy(path, midi, tracks, normalize):
             "需提供 schema_version 1 和 default_deny 契约")
     edit = doc.get("editable")
     require(isinstance(edit, dict), "缺少 editable 白名单")
+    require(set(edit) <= {"tracks", "sections", "allow_new_tracks_with_roles", "global_allow"},
+            "editable 包含未知字段，请核对白名单")
     editable = names(edit, "tracks", ROLES)
     new_roles = names(edit, "allow_new_tracks_with_roles", editable)
     global_types = set(GLOBAL.values())
@@ -396,7 +398,8 @@ def main(argv=None):
         lines.extend(["", "## 差异明细" if code != 2 else "## 受阻原因", ""])
         lines.extend(f"- {line}" for line in issues or ["受保护事件零差异"])
         report.parent.mkdir(parents=True, exist_ok=True)
-        report.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        with report.open("x", encoding="utf-8") as stream:
+            stream.write("\n".join(lines) + "\n")
     except (OSError, Blocked) as exc:
         print(f"BLOCKED · {exc}", file=sys.stderr)
         return 2

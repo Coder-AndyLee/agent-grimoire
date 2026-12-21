@@ -35,6 +35,8 @@ def check_paths(inputs, outputs):
                         str(path.resolve()).casefold() == str(other.resolve()).casefold())
                     or (path.exists() and other.exists() and path.samefile(other))):
                 raise ValueError(f"Path conflict: {path} and {other}")
+        if path.exists() or path.suffix.lower() != ".wav":
+            raise ValueError(f"Choose a new .wav output path: {path}")
         seen.append(path)
 
 
@@ -178,7 +180,8 @@ def render(args):
                                          source_peak, target, args.max_true_peak)
             report[name]["path"] = str(path)
         for name, (path, _) in versions.items():
-            staged[name].replace(path)
+            # Stage on the destination volume. A concurrent writer must never be replaced.
+            path.hardlink_to(staged[name])
     return report
 
 

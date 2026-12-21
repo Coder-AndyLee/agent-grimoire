@@ -46,8 +46,9 @@ def main() -> None:
 
     p_bgm = sub.add_parser("analyze-bgm", help="独立绑定并秒级分析 BGM 节拍与情绪段落（或 --clear 清除 BGM）")
     p_bgm.add_argument("--project", required=True)
-    p_bgm.add_argument("--bgm", default="", help="本地 BGM 音频路径（.mp3/.wav/.m4a/.aac/.flac）")
-    p_bgm.add_argument("--clear", action="store_true", help="清除项目绑定的 BGM 并删除旧 bgm_analysis.json")
+    source = p_bgm.add_mutually_exclusive_group(required=True)
+    source.add_argument("--bgm", default="", help="本地 BGM 音频路径（.mp3/.wav/.m4a/.aac/.flac）")
+    source.add_argument("--clear", action="store_true", help="清除项目绑定的 BGM 并删除旧 bgm_analysis.json")
 
     for name, help_txt in [
         ("preview", "阶段 3+4+5：生成 720p 粗剪视频 + 本地交互审片页 review.html"),
@@ -75,7 +76,7 @@ def main() -> None:
         resolved_bgm = ""
         if args.bgm:
             bgm_file = Path(args.bgm).expanduser()
-            if not bgm_file.exists():
+            if not bgm_file.is_file():
                 raise SystemExit(f"指定的 BGM 文件不存在: {bgm_file}")
             resolved_bgm = str(bgm_file.resolve())
 
@@ -110,11 +111,11 @@ def main() -> None:
         if not args.bgm:
             raise SystemExit("analyze-bgm 需提供 --bgm <音频路径> 或 --clear")
         bgm_file = Path(args.bgm).expanduser()
-        if not bgm_file.exists():
+        if not bgm_file.is_file():
             raise SystemExit(f"指定的 BGM 文件不存在: {bgm_file}")
         resolved_bgm = str(bgm_file.resolve())
-        _persist_trip_bgm(project_dir, resolved_bgm)
         _run_step("02_analyze.py", ["--project", args.project, "--bgm", resolved_bgm, "--bgm-only"])
+        _persist_trip_bgm(project_dir, resolved_bgm)
         return
 
     stage = args.command

@@ -138,3 +138,5 @@ Copy-Item -Recurse -Force ".\music-studio" "$HOME\.agents\skills\music-studio"
 
 - **更新**：`git pull` 后，若为 `copy` 模式重跑 `bash scripts/install.sh --target <目标> --skill music-studio --force`；`link` 模式拉取即生效。
 - **卸载**：`bash scripts/install.sh --target <目标> --skill music-studio --uninstall`
+
+本地渲染先配置授权音色库 `MUSIC_STUDIO_SF2`。为每次校验和试听指定新的报告及 WAV 文件名，详见[脚本约束](scripts/README.md)。

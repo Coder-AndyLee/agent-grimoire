@@ -274,3 +274,22 @@ def test_incomplete_checks_block(case, reason):
     elif reason == "note":
         case.candidate.tracks[1].pop()
     assert "必检项未完成" in case.run(2)
+
+
+def test_unknown_editable_field(case):
+    case.locks["editable"]["section_end"] = "9:1"
+    case.run(2)
+
+
+def test_existing_report_is_preserved(case):
+    case.base.save(case.folder / "v1.mid")
+    case.candidate.save(case.folder / "v2.mid")
+    report = case.folder / "notes.md"
+    report.write_text("manual notes")
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--base", "v1.mid", "--candidate", "v2.mid",
+         "--locks", str(TEMPLATE), "--report", str(report)],
+        cwd=case.folder, capture_output=True, text=True, check=False,
+    )
+    assert report.read_text() == "manual notes"
+    assert result.returncode == 2 and "BLOCKED" in result.stderr

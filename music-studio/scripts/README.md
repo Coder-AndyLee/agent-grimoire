@@ -11,8 +11,8 @@
 | 类别 | 脚本 | 状态与主写方（建议档位） | 审阅与测试方 |
 | :--- | :--- | :--- | :--- |
 | **A. 工程脚手架与体检** | `check_env.py`、`init_song.py`、`tests/test_scaffold.py` | **已落地**（按终审新规更新并通过单测） | 已含云盘冲突副本扫描与 SoundFont 检查 |
-| **B. 旋律锁定无损校验器** | `verify_lock.py` + `tests/test_verify_lock.py`（63 项单测） | **已落地** · Codex（High） | 已通过 63 项单测及 Antigravity 独立 8 项 1 tick / 跨 TPQ / 表达锁定对抗反例回归 |
-| **C. 本地渲染与响度对齐** | `render_audio.py` + `tests/test_render_audio.py`（11 项单测） | **已落地** · Codex（Medium） | 已通过 11 项单测与真实 FluidSynth + SoundFont 端到端 DSP 验收（待 M2~M3 人耳复听） |
+| **B. 旋律锁定无损校验器** | `verify_lock.py` + `tests/test_verify_lock.py`（原 63 项，另补 2 项） | **已落地** · Codex（High） | 已通过 63 项单测及 Antigravity 独立 8 项 1 tick / 跨 TPQ / 表达锁定对抗反例回归 |
+| **C. 本地渲染与响度对齐** | `render_audio.py` + `tests/test_render_audio.py`（原 11 项，另补 3 项） | **已落地** · Codex（Medium） | 已通过 11 项单测与真实 FluidSynth + SoundFont 端到端 DSP 验收（待 M2~M3 人耳复听） |
 | **D. 跨端单向调用适配器** | `invoke_codex.py` | **推迟至 M4**（M1～M3 不写） | 待 M4 需自动跨端接力时再按实测补齐 |
 
 > **关键省额红线**：
@@ -65,3 +65,9 @@
   ```bash
   python -m pytest scripts/tests/ -v
   ```
+
+## 重跑与保护已有文件
+
+每轮为 `--report`、`--out`、`--also-raw` 指定未占用的路径，音频后缀用 `.wav`。既有文件保留，遇到冲突返回 2。报告使用排他创建，音频在同卷暂存后用硬链接创建，文件系统不支持硬链接时请改用本地支持的卷。两份音频依次写入，发生并发冲突或中断时先核对两份输出再重跑。
+
+锁定契约 v1 的 `editable` 仅支持 `tracks`、`sections`、`allow_new_tracks_with_roles`、`global_allow`。有未知键时返回 BLOCKED，请先明确其含义。

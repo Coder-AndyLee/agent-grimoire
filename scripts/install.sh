@@ -297,21 +297,40 @@ run_cmd() {
   fi
 }
 
+# Store a local ownership hint without copying the home directory into a skill.
+# Legacy copies recorded REPO_ROOT verbatim. Keep them uninstallable.
+origin_marker() {
+  local digest
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest="$(printf '%s' "${REPO_ROOT}" | sha256sum)" || return 1
+  elif command -v shasum >/dev/null 2>&1; then
+    digest="$(printf '%s' "${REPO_ROOT}" | shasum -a 256)" || return 1
+  else
+    echo "需要 sha256sum 或 shasum 才能校验安装来源" >&2
+    return 1
+  fi
+  printf 'v2:%s' "${digest%% *}"
+}
+
 is_owned_by_repo() {
   local dst="$1"
   local src="$2"
   if [[ -L "${dst}" ]]; then
     local link_target
     link_target="$(readlink "${dst}" || true)"
-    if [[ "${link_target}" == "${src}" || "${link_target}" == "${src}/" || "${link_target}" == "${SKILLS_SRC}/"* ]]; then
+    if [[ "${link_target}" == "${src}" || "${link_target}" == "${src}/" ]]; then
       return 0
     fi
     return 1
   fi
-  if [[ -d "${dst}" && -f "${dst}/${MARKER_FILE}" ]]; then
+  if [[ -d "${dst}" && ! -L "${dst}/${MARKER_FILE}" && -f "${dst}/${MARKER_FILE}" ]]; then
     local recorded
     recorded="$(head -n 1 "${dst}/${MARKER_FILE}" 2>/dev/null || true)"
+    local current
     if [[ "${recorded}" == "${REPO_ROOT}" ]]; then
+      return 0
+    fi
+    if current="$(origin_marker)" && [[ "${recorded}" == "${current}" ]]; then
       return 0
     fi
   fi
@@ -321,6 +340,10 @@ is_owned_by_repo() {
 echo "仓库目录: ${REPO_ROOT}"
 echo "待处理 Skill 数量: ${#SKILL_DIRS[@]}"
 echo "执行目标: ${TARGETS[*]}"
+
+if [[ "${MODE}" == "copy" && ${UNINSTALL} -eq 0 ]]; then
+  COPY_ORIGIN="$(origin_marker)"
+fi
 
 TOTAL_OK=0
 TOTAL_SKIPPED=0
@@ -387,12 +410,15 @@ for target in "${TARGETS[@]}"; do
         continue
       fi
 
-      if is_owned_by_repo "${dst}" "${src}" || [[ -L "${dst}" ]]; then
+      if is_owned_by_repo "${dst}" "${src}"; then
         echo "替换旧版本: ${dst}"
         run_cmd rm -rf "${dst}"
       else
         backup="${dst}.bak-$(date +%Y%m%d%H%M%S)"
-        echo "备份已有非本仓库目录: ${dst} -> ${backup}"
+        while [[ -e "${backup}" || -L "${backup}" ]]; do
+          backup="${backup}-next"
+        done
+        echo "备份已有非本仓库目录或软链: ${dst} -> ${backup}"
         run_cmd mv "${dst}" "${backup}"
         TOTAL_BACKED_UP=$((TOTAL_BACKED_UP + 1))
       fi
@@ -407,7 +433,7 @@ for target in "${TARGETS[@]}"; do
       if [[ ${DRY_RUN} -eq 1 ]]; then
         echo "[dry-run] 写入归属标记: ${dst}/${MARKER_FILE}"
       else
-        printf '%s\n' "${REPO_ROOT}" > "${dst}/${MARKER_FILE}"
+        printf '%s\n' "${COPY_ORIGIN}" > "${dst}/${MARKER_FILE}"
       fi
     fi
     TOTAL_OK=$((TOTAL_OK + 1))
